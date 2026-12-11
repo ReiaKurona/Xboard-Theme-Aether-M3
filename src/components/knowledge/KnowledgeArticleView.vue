@@ -54,7 +54,7 @@ const copyShareLink = async () => {
 
 <!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
-  <div v-if="article" class="p-6 md:p-10 rounded-[32px] bg-[var(--md-sys-color-surface-container)] shadow-sm flex flex-col gap-6 w-full min-h-[500px]">
+  <div v-if="article" class="m3-surface p-6 md:p-10 rounded-[32px] bg-[var(--md-sys-color-surface-container)] shadow-sm flex flex-col gap-6 w-full min-h-[500px]">
     <!-- 文章顶栏 -->
     <div class="flex flex-col gap-3 pb-6 border-b border-[var(--md-sys-color-outline-variant)]/10">
       <div class="flex items-center justify-between">
@@ -108,7 +108,7 @@ const copyShareLink = async () => {
   </div>
 
   <!-- 未选择文章时的空状态 -->
-  <div v-else class="p-12 rounded-[32px] bg-[var(--md-sys-color-surface-container)] flex flex-col items-center justify-center text-center gap-3 w-full min-h-[400px] opacity-50">
+  <div v-else class="m3-surface p-12 rounded-[32px] bg-[var(--md-sys-color-surface-container)] flex flex-col items-center justify-center text-center gap-3 w-full min-h-[400px] opacity-50">
     <span class="material-symbols-outlined text-5xl mb-1">menu_book</span>
     <h3 class="text-lg font-black tracking-tight">请在左侧选择一篇教程进行阅读</h3>
     <p class="text-xs max-w-xs">包含 Windows、macOS、iOS、Android 各大客户端配置指引与疑难排解。</p>

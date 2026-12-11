@@ -24,7 +24,7 @@ const availableCommissionYuan = computed(() => (((props.stat?.[4] || 0) / 100).t
 <template>
   <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-4 w-full">
     <!-- 1. 可用佣金主资产卡 (突出大卡) -->
-    <div class="col-span-1 md:col-span-2 xl:col-span-2 p-6 rounded-[32px] bg-[var(--md-sys-color-surface-container)] border border-black/5 dark:border-transparent shadow-sm flex flex-col justify-between gap-4">
+    <div class="m3-surface col-span-1 md:col-span-2 xl:col-span-2 p-6 rounded-[32px] bg-[var(--md-sys-color-surface-container)] border border-black/5 dark:border-transparent shadow-sm flex flex-col justify-between gap-4">
       <div>
         <div class="flex items-center justify-between mb-2">
           <span class="text-xs font-bold uppercase tracking-wider text-[var(--md-sys-color-primary)]">账户可用佣金</span>
@@ -35,7 +35,7 @@ const availableCommissionYuan = computed(() => (((props.stat?.[4] || 0) / 100).t
         <div class="text-3xl md:text-4xl font-black tracking-tight text-emerald-500 font-mono">
           {{ userStore.currencySymbol }}{{ availableCommissionYuan }}
         </div>
-        <p class="text-xs opacity-50 mt-1">好友每次产生订阅消费，返利实时入账。</p>
+        <p class="text-xs opacity-50 mt-1">好友购买套餐后，返利将计入账户。</p>
       </div>
 
       <!-- 快速资产流转按钮组 -->
@@ -59,7 +59,7 @@ const availableCommissionYuan = computed(() => (((props.stat?.[4] || 0) / 100).t
     </div>
 
     <!-- 2. 累计有效佣金 -->
-    <div class="p-6 rounded-[32px] bg-[var(--md-sys-color-surface-container)] border border-black/5 dark:border-transparent shadow-sm flex flex-col justify-between">
+    <div class="m3-surface p-6 rounded-[32px] bg-[var(--md-sys-color-surface-container)] border border-black/5 dark:border-transparent shadow-sm flex flex-col justify-between">
       <div>
         <div class="flex items-center justify-between mb-2">
           <span class="text-xs font-bold opacity-60">累计已获佣金</span>
@@ -75,7 +75,7 @@ const availableCommissionYuan = computed(() => (((props.stat?.[4] || 0) / 100).t
     </div>
 
     <!-- 3. 邀请成功人数 & 返利比例 -->
-    <div class="p-6 rounded-[32px] bg-[var(--md-sys-color-surface-container)] border border-black/5 dark:border-transparent shadow-sm flex flex-col justify-between">
+    <div class="m3-surface p-6 rounded-[32px] bg-[var(--md-sys-color-surface-container)] border border-black/5 dark:border-transparent shadow-sm flex flex-col justify-between">
       <div>
         <div class="flex items-center justify-between mb-2">
           <span class="text-xs font-bold opacity-60">邀请注册人数</span>
@@ -92,7 +92,7 @@ const availableCommissionYuan = computed(() => (((props.stat?.[4] || 0) / 100).t
     </div>
 
     <!-- 4. 确认中待结算佣金 -->
-    <div class="p-6 rounded-[32px] bg-[var(--md-sys-color-surface-container)] border border-black/5 dark:border-transparent shadow-sm flex flex-col justify-between">
+    <div class="m3-surface p-6 rounded-[32px] bg-[var(--md-sys-color-surface-container)] border border-black/5 dark:border-transparent shadow-sm flex flex-col justify-between">
       <div>
         <div class="flex items-center justify-between mb-2">
           <span class="text-xs font-bold opacity-60">待确认佣金</span>

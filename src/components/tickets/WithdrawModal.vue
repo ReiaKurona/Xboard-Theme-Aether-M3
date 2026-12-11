@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { api } from '../../api/client'
+import { Operation } from '../../api/operations'
 import { useUserStore } from '../../stores/user'
 import '@material/web/dialog/dialog.js'
 import '@material/web/button/filled-button.js'
@@ -48,7 +49,7 @@ const handleWithdraw = async () => {
   errorMsg.value = ''
   try {
     // 7.6 发起提现工单
-    await api.post('/user/ticket/withdraw', {
+    await api.post(Operation.WithdrawCommission, {
       withdraw_method: withdrawMethod.value,
       withdraw_account: withdrawAccount.value.trim()
     })

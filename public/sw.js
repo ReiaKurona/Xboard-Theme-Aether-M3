@@ -3,6 +3,8 @@
 
 const MEMORY_MANIFESTS = new Map();
 const STREAM_STATES = new Map();
+const CONSOLE_CACHE = 'aether-console-offline-v1';
+const OFFLINE_DOCUMENT = new URL('?offline=1', self.registration.scope).href;
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
@@ -96,12 +98,42 @@ self.addEventListener('message', async (event) => {
 
 // 3. 拦截虚拟流请求
 self.addEventListener('fetch', (event) => {
-  const url = new URL(event.request.url);
-  if (!url.pathname.includes('/e2ee-stream/')) return;
+  const { request } = event;
+  const url = new URL(request.url);
+  if (request.method !== 'GET' || url.origin !== self.location.origin) return;
 
-  const streamId = url.pathname.split('/').pop();
-  event.respondWith(handleStreamDispatch(event.request, streamId));
+  if (url.pathname.startsWith('/e2ee-stream/')) {
+    const streamId = url.pathname.split('/').pop();
+    event.respondWith(handleStreamDispatch(request, streamId));
+    return;
+  }
+
+  if (request.mode === 'navigate' && url.pathname === new URL(self.registration.scope).pathname) {
+    event.respondWith(loadConsole(request, url));
+    return;
+  }
+
+  if (['script', 'style', 'image', 'manifest'].includes(request.destination) &&
+      !url.pathname.startsWith('/api/')) {
+    event.respondWith(caches.match(request, { cacheName: CONSOLE_CACHE }).then(cached => cached || fetch(request)));
+  }
 });
+
+async function loadConsole(request, url) {
+  const explicitlyOffline = url.searchParams.get('offline') === '1';
+  if (explicitlyOffline) {
+    const cached = await caches.match(OFFLINE_DOCUMENT, { cacheName: CONSOLE_CACHE });
+    if (cached) return cached;
+  }
+
+  try {
+    const response = await fetch(request);
+    if (response.status < 500) return response;
+    return (await caches.match(OFFLINE_DOCUMENT, { cacheName: CONSOLE_CACHE })) || response;
+  } catch {
+    return (await caches.match(OFFLINE_DOCUMENT, { cacheName: CONSOLE_CACHE })) || Response.error();
+  }
+}
 
 async function handleStreamDispatch(request, streamId) {
   let manifest = MEMORY_MANIFESTS.get(streamId);

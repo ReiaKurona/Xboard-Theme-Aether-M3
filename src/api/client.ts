@@ -1,84 +1,73 @@
-import axiosModule, { type AxiosResponse } from 'axios'
-import { decode } from '@msgpack/msgpack'
-import { loadingBar } from '../utils/loadingBar'
-import { obfuscateApiPath } from '../utils/apiObfuscator'
+import { AUTH_KEY, clearSession } from '../utils/session'
+import { loadTransport } from './transport'
+import { AuthOperation } from './authOperations'
+import type { OperationId } from './operations'
 
-// 🌟 强壮兼容：解决 ESM/CJS 混调导致 e is not a function 的问题
-const axios = (axiosModule as any).default || axiosModule
+interface Options {
+  query?: Record<string, unknown>
+  timeout?: number
+  skipSessionRedirect?: boolean
+}
 
-const routerBase = (window as any).routerBase || '/'
+const base = new URL((window as Window & { routerBase?: string }).routerBase || '/', location.origin)
 
-export const api = axios.create({
-  baseURL: `${routerBase}api/v1`,
-  responseType: 'arraybuffer',
-  headers: {
-    'Accept': 'application/msgpack, application/json;q=0.9',
-    'Content-Language': localStorage.getItem('lang') || 'zh-CN'
-  }
-})
+async function request(operation: OperationId, body: Record<string, unknown> = {}, options: Options = {}) {
+  const auth = operation >= 100 ? localStorage.getItem(AUTH_KEY) : null
+  const language = localStorage.getItem('lang') || 'zh-CN'
+  const controller = new AbortController()
+  const timer = options.timeout ? window.setTimeout(() => controller.abort(), options.timeout) : undefined
 
-// 请求拦截器 (标注 : any 解决 ts(7006) 报错)
-api.interceptors.request.use((config: any) => {
-  loadingBar.start()
-
-  // 🌟 核心：在发包出站前 0.1ms，将 /user/server/fetch 瞬间混淆为 /e/8f3a9e...
-  if (config.url) {
-    config.url = obfuscateApiPath(config.url)
-  }
-
-  const auth = localStorage.getItem('auth_data')
-  if (auth) {
-    config.headers = config.headers || {}
-    config.headers.Authorization = auth
-  }
-  return config
-})
-
-// 响应拦截器 (标注 : any 解决 ts(7006) 报错)
-api.interceptors.response.use(
-  (response: any) => {
-    loadingBar.finish()
-    if (response.status === 304) return undefined
-
-    const data = parseResponsePayload(response)
-    if (data && typeof data === 'object') {
-      if (data.type !== undefined) return data
-      if (data.status === 'success') return data.data
-      if (data.status === 'fail') return Promise.reject(new Error(data.message))
-      return data.data ?? data
-    }
-    return data
-  },
-  (error: any) => {
-    loadingBar.fail()
-    if (error.response?.data) {
-      const errData = parseResponsePayload(error.response)
-      if (error.response.status === 403) {
-        localStorage.removeItem('auth_data')
-        if (!location.hash.startsWith('#/login')) {
-          location.hash = '#/login'
-        }
-        return Promise.reject(new Error(errData?.message || '未登录或登录已过期'))
-      }
-      if (error.response.status === 422 && errData?.errors) {
-        const firstError = Object.values(errData.errors)[0] as string[]
-        return Promise.reject(new Error(firstError[0]))
-      }
-      return Promise.reject(new Error(errData?.message || '请求失败'))
-    }
-    return Promise.reject(error)
-  }
-)
-
-function parseResponsePayload(res: AxiosResponse): any {
-  const contentType = String(res.headers?.['content-type'] || '')
-  if (contentType.includes('application/msgpack')) {
-    return decode(new Uint8Array(res.data))
-  }
   try {
-    const text = new TextDecoder().decode(res.data)
-    return JSON.parse(text)
-  } catch {
-    return res.data
+    const transport = await loadTransport()
+    const response = await transport.panel_request(
+      base.href,
+      operation,
+      { query: options.query ?? {}, body },
+      auth ?? '',
+      language,
+      controller.signal,
+    )
+
+    let status: number
+    let fromGateway: boolean
+    let data: any
+    try {
+      status = response.status
+      fromGateway = response.fromGateway
+      data = response.data
+    } finally {
+      response.free()
+    }
+
+    const sessionExpired = fromGateway && (status === 401 || (status === 403 && operation === AuthOperation.Account))
+    if (sessionExpired && auth && auth === localStorage.getItem(AUTH_KEY)) {
+      if (!options.skipSessionRedirect) {
+        clearSession()
+        location.hash = '#/login'
+      }
+      throw Object.assign(new Error(data?.message || '登录已过期，请重新登录'), { status, sessionExpired })
+    }
+    if (status === 422 && data?.errors) {
+      const first = Object.values(data.errors)[0]
+      const message = Array.isArray(first) ? first[0] : first
+      throw Object.assign(new Error(typeof message === 'string' ? message : data?.message || '请检查输入'), { status })
+    }
+    if (status !== 304 && (status < 200 || status >= 300 || data?.status === 'fail')) {
+      throw Object.assign(new Error(data?.message || '请求失败'), { status })
+    }
+
+    if (data?.type !== undefined) return data
+    return data?.status === 'success' ? data.data : data?.data ?? data
+  } finally {
+    window.clearTimeout(timer)
   }
+}
+
+export const api = {
+  get(operation: OperationId, options?: Options) {
+    return request(operation, {}, options)
+  },
+  post(operation: OperationId, body?: Record<string, unknown>, options?: Options) {
+    return request(operation, body, options)
+  },
 }

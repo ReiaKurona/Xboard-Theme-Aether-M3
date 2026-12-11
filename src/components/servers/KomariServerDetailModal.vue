@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { wasmFetch } from '../../api/transport'
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { formatBytes } from '../../stores/user'
 import '@material/web/button/filled-button.js'
@@ -75,7 +76,7 @@ const fetchRecentDetails = async (isSilent = false) => {
   if (!isSilent) loading.value = true
   fetchError.value = ''
   try {
-    const res = await fetch(resolveApiUrl(`/api/recent/${props.server.uuid}`), {
+    const res = await wasmFetch(resolveApiUrl(`/api/recent/${props.server.uuid}`), {
       headers: { Accept: 'application/json' }
     })
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
@@ -263,7 +264,7 @@ onUnmounted(() => {
                 </div>
                 <div>
                   <span class="opacity-50 text-[10px]">公网 IPv4</span>
-                  <div class="font-bold mt-0.5">{{ server?.ipv4 || '内网节点' }}</div>
+                  <div class="font-bold mt-0.5">{{ server?.ipv4 || '内网服务器' }}</div>
                 </div>
                 <div>
                   <span class="opacity-50 text-[10px]">TCP / UDP 活跃连接</span>
@@ -342,7 +343,7 @@ onUnmounted(() => {
               </div>
 
               <!-- 4. 下方：Latency 延迟与丢包图表 -->
-              <div class="p-5 md:p-6 rounded-[28px] bg-[var(--md-sys-color-surface-container)] flex flex-col gap-4 shadow-sm">
+              <div class="m3-surface p-5 md:p-6 rounded-[28px] bg-[var(--md-sys-color-surface-container)] flex flex-col gap-4 shadow-sm">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <div class="flex items-center gap-2">

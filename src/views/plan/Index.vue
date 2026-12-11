@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { api } from '../../api/client'
+import { Operation } from '../../api/operations'
 import { useUserStore } from '../../stores/user'
 import PlanContentRenderer from '../../components/plan/PlanContentRenderer.vue'
 import OrderCheckoutModal from '../../components/plan/OrderCheckoutModal.vue'
@@ -37,7 +38,7 @@ const checkoutBasePrice = ref(0)
 const fetchPlans = async () => {
   loading.value = true
   try {
-    const res: any = await api.get('/user/plan/fetch')
+    const res: any = await api.get(Operation.Plans)
     const list = Array.isArray(res) ? res : (res.data || [])
     plans.value = list
 
@@ -90,9 +91,9 @@ onMounted(() => {
 <template>
   <div class="flex flex-col gap-8 w-full">
     <!-- 顶栏说明副标题（大标题已提至浮动岛） -->
-    <div class="flex items-center justify-between pb-1">
+    <div class="m3-page-lead m3-page-lead--secondary flex items-center justify-between pb-1">
       <p class="text-xs md:text-sm opacity-60 leading-relaxed">
-        选择适合您的网络订阅套餐与计费周期，畅享全球无缝漫游体验。
+        选择套餐和计费周期。
       </p>
     </div>
 
@@ -104,7 +105,7 @@ onMounted(() => {
     <!-- 无套餐可用 -->
     <div v-else-if="plans.length === 0" class="py-16 flex flex-col items-center justify-center opacity-40 text-sm">
       <span class="material-symbols-outlined text-4xl mb-2">production_quantity_limits</span>
-      暂无开放购买的订阅套餐
+      暂无可购买的套餐
     </div>
 
     <!-- 套餐网格卡片矩阵 (全宽弹性多列) -->
@@ -112,12 +113,12 @@ onMounted(() => {
       <div
         v-for="plan in plans"
         :key="plan.id"
-        class="rounded-[32px] bg-[var(--md-sys-color-surface-container)] border border-black/5 dark:border-transparent p-6 md:p-8 flex flex-col justify-between shadow-sm transition-all hover:shadow-md relative overflow-hidden"
+        class="m3-surface rounded-[32px] bg-[var(--md-sys-color-surface-container)] border border-black/5 dark:border-transparent p-6 md:p-8 flex flex-col justify-between shadow-sm transition-all hover:shadow-md relative overflow-hidden"
       >
         <!-- 售罄/剩余名额角标 -->
         <div class="flex justify-between items-start gap-2 mb-4">
           <div>
-            <h3 class="text-2xl font-black tracking-tight text-[var(--md-sys-color-on-surface)]">
+            <h3 class="m3-card-title text-2xl font-black tracking-tight text-[var(--md-sys-color-on-surface)]">
               {{ plan.name }}
             </h3>
             <!-- 标签列表 -->
@@ -148,7 +149,7 @@ onMounted(() => {
         </div>
 
         <!-- 价格展示 (动态匹配当前选中的周期) -->
-        <div class="my-4 p-4 rounded-2xl bg-[var(--md-sys-color-surface-container-high)]/60 flex items-baseline gap-1.5">
+        <div class="my-4 p-4 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-baseline gap-1.5">
           <span class="text-xs font-bold opacity-60">{{ userStore.currencySymbol }}</span>
           <span class="text-3xl font-black tracking-tight text-[var(--md-sys-color-primary)]">
             {{ ((plan[selectedPeriods[plan.id]] || 0) / 100).toFixed(2) }}

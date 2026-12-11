@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { api } from '../../api/client'
+import { Operation } from '../../api/operations'
 import { useUserStore } from '../../stores/user'
 import InviteStatCards from '../../components/invite/InviteStatCards.vue'
 import InviteCodesManager from '../../components/invite/InviteCodesManager.vue'
@@ -30,7 +31,7 @@ const isWithdrawModalOpen = ref(false)
 const fetchInviteOverview = async () => {
   loading.value = true
   try {
-    const res: any = await api.get('/user/invite/fetch')
+    const res: any = await api.get(Operation.Invites)
     const data = res.data ?? res
     inviteData.value = {
       codes: Array.isArray(data?.codes) ? data.codes : [],
@@ -53,7 +54,7 @@ onMounted(() => {
 <template>
   <div class="flex flex-col gap-8 w-full">
     <!-- 顶栏说明副标题 (大标题已升华至浮动顶栏中) -->
-    <div class="flex items-center justify-between pb-1">
+    <div class="m3-page-lead m3-page-lead--secondary flex items-center justify-between pb-1">
       <p class="text-xs md:text-sm opacity-60 leading-relaxed">
         邀请好友加入享受持续高额返现，佣金支持一键划转为主余额或申请财务提现。
       </p>

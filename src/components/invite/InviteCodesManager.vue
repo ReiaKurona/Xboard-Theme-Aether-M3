@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { api } from '../../api/client'
+import { Operation } from '../../api/operations'
 import '@material/web/button/filled-button.js'
 import '@material/web/button/filled-tonal-button.js'
 import '@material/web/progress/circular-progress.js'
@@ -35,7 +36,7 @@ const handleGenerateCode = async () => {
   isGenerating.value = true
   generateError.value = ''
   try {
-    await api.get('/user/invite/save')
+    await api.get(Operation.CreateInviteCode)
     emit('refresh')
   } catch (err: any) {
     generateError.value = err.message || '生成失败，已达到邀请码生成数量上限'
@@ -67,7 +68,7 @@ const formatDate = (ts: number) => {
 
 <!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
-  <div class="p-6 md:p-8 rounded-[32px] bg-[var(--md-sys-color-surface-container)] border border-black/5 dark:border-transparent shadow-sm flex flex-col justify-between gap-5 h-full">
+  <div class="m3-surface p-6 md:p-8 rounded-[32px] bg-[var(--md-sys-color-surface-container)] border border-black/5 dark:border-transparent shadow-sm flex flex-col justify-between gap-5 h-full">
     <div>
       <div class="flex items-center justify-between mb-2">
         <div class="flex items-center gap-2.5">

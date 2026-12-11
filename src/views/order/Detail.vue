@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../../api/client'
+import { Operation } from '../../api/operations'
 import { useUserStore } from '../../stores/user'
 import '@material/web/button/filled-button.js'
 import '@material/web/button/filled-tonal-button.js'
@@ -28,7 +29,7 @@ let pollTimer: any = null
 const fetchOrderDetail = async () => {
   if (!tradeNo.value) return
   try {
-    const res: any = await api.get(`/user/order/detail?trade_no=${tradeNo.value}`)
+    const res: any = await api.get(Operation.OrderDetail, { query: { trade_no: tradeNo.value } })
     orderDetail.value = res.data ?? res
   } catch (e) {
     console.error('获取订单详情失败', e)
@@ -39,7 +40,7 @@ const fetchOrderDetail = async () => {
 const checkOrderStatus = async () => {
   if (!tradeNo.value) return
   try {
-    const res: any = await api.get(`/user/order/check?trade_no=${tradeNo.value}`)
+    const res: any = await api.get(Operation.OrderStatus, { query: { trade_no: tradeNo.value } })
     const status = Number(res.data ?? res)
     orderStatus.value = status
 
@@ -83,7 +84,7 @@ const handleCancelOrder = async () => {
   if (!tradeNo.value) return
   cancelling.value = true
   try {
-    await api.post('/user/order/cancel', { trade_no: tradeNo.value })
+    await api.post(Operation.CancelOrder, { trade_no: tradeNo.value })
     orderStatus.value = 2
     if (orderDetail.value) orderDetail.value.status = 2
     userStore.fetchDashboardData()
@@ -99,7 +100,7 @@ const handleResumePayment = async () => {
   if (!tradeNo.value || !orderDetail.value) return
   paying.value = true
   try {
-    const res: any = await api.post('/user/order/checkout', {
+    const res: any = await api.post(Operation.PayOrder, {
       trade_no: tradeNo.value,
       method: orderDetail.value.payment_id
     })
@@ -150,7 +151,7 @@ onUnmounted(() => {
     </div>
 
     <!-- 订单卡片 -->
-    <div v-else class="p-6 md:p-8 rounded-[32px] bg-[var(--md-sys-color-surface-container)] shadow-sm flex flex-col gap-6">
+    <div v-else class="m3-surface p-6 md:p-8 rounded-[32px] bg-[var(--md-sys-color-surface-container)] shadow-sm flex flex-col gap-6">
       
       <!-- 🌟 状态 3：支付成功完成 (轮询自动跳转到此状态，无需刷新) -->
       <div v-if="orderStatus === 3" class="py-6 flex flex-col items-center text-center gap-3">
@@ -159,7 +160,7 @@ onUnmounted(() => {
         </div>
         <h2 class="text-2xl font-black tracking-tight text-emerald-500">支付成功，服务已开通！</h2>
         <p class="text-xs opacity-70 max-w-sm">
-          系统已成功完成自动结算与配额下发，您的订阅已就绪。
+          结算已完成，套餐已生效。
         </p>
       </div>
 
@@ -190,8 +191,8 @@ onUnmounted(() => {
           <span class="font-mono font-bold select-all">{{ tradeNo }}</span>
         </div>
         <div class="flex justify-between items-center">
-          <span class="opacity-60">订阅套餐</span>
-          <span class="font-bold text-sm">{{ orderDetail?.plan?.name || '订阅套餐' }}</span>
+          <span class="opacity-60">套餐</span>
+          <span class="font-bold text-sm">{{ orderDetail?.plan?.name || '套餐' }}</span>
         </div>
         <div class="flex justify-between items-center">
           <span class="opacity-60">支付网关</span>

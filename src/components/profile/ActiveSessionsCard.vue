@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { api } from '../../api/client'
+import { Operation } from '../../api/operations'
+import { useUserStore } from '../../stores/user'
 import '@material/web/dialog/dialog.js'
 import '@material/web/button/filled-button.js'
 import '@material/web/button/filled-tonal-button.js'
@@ -19,6 +21,7 @@ export interface SanctumSession {
   updated_at: string
 }
 
+const userStore = useUserStore()
 const sessions = ref<SanctumSession[]>([])
 const loading = ref(false)
 const kickingId = ref<number | null>(null)
@@ -66,7 +69,7 @@ const maskTokenName = (name: string) => {
 const fetchSessions = async () => {
   loading.value = true
   try {
-    const res: any = await api.get('/user/getActiveSession')
+    const res: any = await api.get(Operation.Sessions)
     const rawData = res.data ?? res
     if (Array.isArray(rawData)) {
       sessions.value = rawData
@@ -86,7 +89,7 @@ const fetchSessions = async () => {
 const handleKickSession = async (id: number) => {
   kickingId.value = id
   try {
-    await api.post('/user/removeActiveSession', {
+    await api.post(Operation.RevokeSession, {
       session_id: id
     })
     sessions.value = sessions.value.filter((s) => s.id !== id)
@@ -109,7 +112,7 @@ const handleRevokeAll = async () => {
     if (targets.length > 0) {
       // 并发请求批量踢出
       await Promise.allSettled(
-        targets.map((s) => api.post('/user/removeActiveSession', { session_id: s.id }))
+        targets.map((s) => api.post(Operation.RevokeSession, { session_id: s.id }))
       )
     }
 
@@ -117,9 +120,7 @@ const handleRevokeAll = async () => {
 
     if (includeCurrentDevice.value) {
       // 如果勾选了注销本机，彻底清除凭据并退出到登录页
-      localStorage.removeItem('auth_data')
-      localStorage.removeItem('sub_token')
-      window.location.hash = '#/login'
+      userStore.logout()
     } else {
       // 重新拉取会话列表
       await fetchSessions()
@@ -138,7 +139,7 @@ onMounted(() => {
 
 <!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
-  <div class="p-6 md:p-8 rounded-[32px] bg-[var(--md-sys-color-surface-container)] shadow-sm h-full flex flex-col justify-between">
+  <div class="m3-surface p-6 md:p-8 rounded-[32px] bg-[var(--md-sys-color-surface-container)] shadow-sm h-full flex flex-col justify-between">
     <div>
       <div class="flex items-center justify-between mb-2">
         <div class="flex items-center gap-2.5">

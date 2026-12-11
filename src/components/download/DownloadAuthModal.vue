@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { wasmFetch } from '../../api/transport'
 import { ref } from 'vue'
 import { useUserStore } from '../../stores/user'
 import '@material/web/dialog/dialog.js'
@@ -24,7 +25,7 @@ const handleLogin = async () => {
   loading.value = true
   errorMsg.value = ''
   try {
-    const res = await fetch(`${props.baseUrl}/api/login`, {
+    const res = await wasmFetch(`${props.baseUrl}/api/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: email.value, password: password.value })
@@ -32,7 +33,6 @@ const handleLogin = async () => {
     const data = await res.json()
     if (!data.success) throw new Error(data.message)
 
-    localStorage.setItem('reiadown_token', data.token)
     emit('authenticated', data.token)
   } catch (err: any) {
     errorMsg.value = err.message || '连接下载中心凭证失败'

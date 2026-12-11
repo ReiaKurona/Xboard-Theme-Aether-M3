@@ -1,168 +1,104 @@
-import { createRouter, createWebHashHistory } from 'vue-router'
+import { AuthOperation } from '../api/authOperations'
+import { getTransportIssue, type TransportIssue } from '../api/transportErrors'
+import { createRouter } from 'vue-router'
+import { AUTH_KEY, clearSession, readDashboardSnapshot } from '../utils/session'
 import { loadingBar } from '../utils/loadingBar'
-import { createObfuscatedHashHistory, encodeObfuscatedPath } from '../utils/routeObfuscator'
+import { createObfuscatedHashHistory } from '../utils/routeObfuscator'
 
-const routes = [
-  {
-    path: '/login',
-    name: 'Login',
-    component: () => import('../views/auth/AuthView.vue'),
-    meta: { guestOnly: true }
-  },
-  {
-    path: '/',
-    component: () => import('../layouts/DashboardLayout.vue'),
-    redirect: '/dashboard',
-    meta: { requiresAuth: true },
-    children: [
-      {
-        path: 'dashboard',
-        name: 'Dashboard',
-        component: () => import('../views/dashboard/Home.vue')
-      },
-      // 🌟 正确：作为 DashboardLayout 的子路由放入 children 内部
-      {
-        path: 'profile',
-        name: 'Profile',
-        component: () => import('../views/profile/Index.vue')
-      },
-      {
-        path: 'plan',
-        name: 'Plan',
-        component: () => import('../views/plan/Index.vue')
-      },
-      {
-        path: 'order',
-        name: 'OrderList',
-        component: () => import('../views/order/Index.vue')
-      },
-      {
-        path: 'order/:trade_no',
-        name: 'OrderDetail',
-        component: () => import('../views/order/Detail.vue')
-      },
-      // 在 DashboardLayout 的 children 数组内确认：
-      {
-        path: 'servers',
-        name: 'Servers',
-        component: () => import('../views/servers/Index.vue')
-      },
-      // 在 DashboardLayout 的 children 数组内追加：
-      {
-        path: 'knowledge',
-        name: 'Knowledge',
-        component: () => import('../views/knowledge/Index.vue')
-      },
-      // 在 DashboardLayout 的 children 数组内确认或追加：
-      {
-        path: 'tickets',
-        name: 'Tickets',
-        component: () => import('../views/tickets/Index.vue')
-      },
-      // 确认在 DashboardLayout 的 children 数组内有：
-      {
-        path: 'invite',
-        name: 'Invite',
-        component: () => import('../views/invite/Index.vue')
-      },
-      // 在 DashboardLayout 的 children 数组内追加：
-      {
-        path: 'download',
-        name: 'DownloadCenter',
-        component: () => import('../views/download/Index.vue')
-      },
-      // 在 DashboardLayout 的 children 数组内追加：
-      {
-        path: 'activities',
-        name: 'Activities',
-        component: () => import('../views/activities/Index.vue')
-      },
-      {
-      path: 'proxies',
-      name: 'Proxies',
-      component: () => import('../views/clash/ProxiesView.vue')
+const router = createRouter({
+  history: createObfuscatedHashHistory(),
+  routes: [
+    {
+      path: '/login',
+      name: 'Login',
+      component: () => import('../views/auth/AuthView.vue'),
     },
     {
-        path: 'clash/overview',
-        name: 'ClashOverview',
-        component: () => import('../views/clash/OverviewView.vue')
-      },
-      {
-        path: 'clash/connections',
-        name: 'ClashConnections',
-        component: () => import('../views/clash/ConnectionsView.vue')
-      },
-      {
-        path: 'clash/rules',
-        name: 'ClashRules',
-        component: () => import('../views/clash/RulesView.vue')
-      },
-      {
-        path: 'clash/logs',
-        name: 'ClashLogs',
-        component: () => import('../views/clash/LogsView.vue')
-      },
-      {
-        path: 'clash/settings',
-        name: 'ClashSettings',
-        component: () => import('../views/clash/SettingsView.vue')
-      },
-      {
-        path: 'clash/settings/resources',
-        name: 'ReiaResources',
-        component: () => import('../views/clash/ResourcesView.vue')
-      },
-      {
-        path: 'clash/settings/storage',
-        name: 'ReiaStorage',
-        component: () => import('../views/clash/StorageView.vue')
-      },
-      {
-        path: 'clash/subscription',
-        name: 'ReiaSubscription',
-        component: () => import('../views/clash/SubscriptionView.vue')
-      }
-
-    ]
-  }
-]
-
-export const router = createRouter({
-  history: createObfuscatedHashHistory(),
-  routes
+      path: '/:pathMatch(.*)*',
+      name: 'ConsoleEntry',
+      // This route is replaced by the console routes after session validation.
+      component: { render: () => null },
+    },
+  ],
 })
 
-// 🌟 1. 路由开始切换：立刻拉起进度条流光与粒子
-// 🌟 升级为 Vue Router 4+ 标准规范，消除控制台 [VUE_ROUTER_R0025] 黄色警告
-router.beforeEach((to, _from) => {
-  loadingBar.start()
+let verifiedAuth: string | null = null
+type SessionResult = 'valid' | 'rejected' | TransportIssue
+let sessionCheck: { auth: string; result: Promise<SessionResult> } | undefined
+let removeConsoleRoutes: (() => void) | undefined
+let failureRedirect: SessionResult | undefined
+const navigationIndicators = new WeakMap<object, () => void>()
 
-  const token = localStorage.getItem('auth_data')
-  if (to.meta.requiresAuth && !token) {
+function verifySession(auth: string) {
+  if (sessionCheck?.auth === auth) return sessionCheck.result
+  const result: Promise<SessionResult> = import('../api/client')
+    .then(({ api }) => api.get(AuthOperation.Account, { timeout: 10000, skipSessionRedirect: true }))
+    .then(info => typeof info?.email === 'string' ? 'valid' as const : 'gateway_error' as const)
+    .catch(error => error?.sessionExpired ? 'rejected' as const : getTransportIssue(error) ?? 'unavailable')
+  const check = { auth, result }
+  sessionCheck = check
+  void result.finally(() => {
+    if (sessionCheck === check) sessionCheck = undefined
+  })
+  return result
+}
+
+router.beforeEach(async to => {
+  navigationIndicators.set(to, loadingBar.start())
+  const auth = localStorage.getItem(AUTH_KEY)
+  if (auth !== verifiedAuth) {
+    verifiedAuth = null
+    removeConsoleRoutes?.()
+    removeConsoleRoutes = undefined
+  }
+
+  if (!auth) {
+    if (to.name === 'Login') return true
     return { name: 'Login', query: { redirect: to.fullPath } }
   }
-  if (to.meta.guestOnly && token) {
-    return { name: 'Dashboard' }
+
+  if (!verifiedAuth) {
+    if (to.name === 'Login' && failureRedirect && to.query.session_error === failureRedirect) {
+      failureRedirect = undefined
+      return true
+    }
+    const result = navigator.onLine ? await verifySession(auth) : 'unavailable'
+    if (localStorage.getItem(AUTH_KEY) !== auth) return to.fullPath
+
+    if (result !== 'valid') {
+      if (result === 'rejected') clearSession()
+      if (result === 'unavailable' && readDashboardSnapshot() && navigator.serviceWorker?.controller) {
+        window.location.replace('/?offline=1')
+        return false
+      }
+      if (result !== 'rejected') failureRedirect = result
+      return {
+        name: 'Login',
+        query: {
+          ...(to.name === 'Login' ? to.query : { redirect: to.fullPath }),
+          session_error: result,
+        },
+      }
+    }
+
+    const { consoleRoutes } = await import('./console')
+    if (localStorage.getItem(AUTH_KEY) !== auth) return to.fullPath
+    removeConsoleRoutes?.()
+    removeConsoleRoutes = router.addRoute(consoleRoutes)
+    verifiedAuth = auth
+    return to.name === 'Login' ? '/dashboard' : to.fullPath
   }
+
+  if (to.name === 'Login') return '/dashboard'
+  if (to.name === 'ConsoleEntry') return '/dashboard'
   return true
 })
 
-// 🌟 2. 路由渲染就绪：瞬间冲刺至 100% 触发粒子星芒爆裂并渐隐
-router.afterEach(() => {
-  loadingBar.finish()
+router.afterEach(to => navigationIndicators.get(to)?.())
+router.onError((_, to) => navigationIndicators.get(to)?.())
+
+window.addEventListener('storage', event => {
+  if (event.key === AUTH_KEY || event.key === null) window.location.reload()
 })
 
-// 🌟 3. 路由异常兜底
-router.onError(() => {
-  loadingBar.fail()
-})
-
-// 🌟 核心：确保每次刷新页面或重新进入时，立刻在地址栏换上一个全新的随机哈希！
-router.isReady().then(() => {
-  const currentRealPath = router.currentRoute.value.fullPath
-  if (currentRealPath && currentRealPath !== '/') {
-    // 强制换一副新面孔
-    const newObfuscatedHash = encodeObfuscatedPath(currentRealPath)
-    window.history.replaceState(window.history.state, '', `#${newObfuscatedHash}`)
-  }
-})
+export { router }

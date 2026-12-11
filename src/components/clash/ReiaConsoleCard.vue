@@ -10,11 +10,11 @@ import ClashSettingSwitch from './ClashSettingSwitch.vue'
 const client = useClashStore()
 const settings = computed(() => client.status?.settings)
 const disabled = computed(() => client.operationBusy || !settings.value)
-const modes = { rule: '规则分流', global: '全局代理', direct: '直连' }
+const modes = { rule: '规则分流', global: '全局连接', direct: '直连' }
 const route = computed(() => settings.value ? modes[settings.value.outbound_mode] : '')
 const title = computed(() => {
   if (!client.kernelReady) return '等待内核就绪'
-  return client.status?.is_actually_intercepting ? '代理已启用' : '代理已暂停'
+  return client.status?.is_actually_intercepting ? '流量接管已启用' : '流量接管已暂停'
 })
 const error = computed(() => client.operationError || client.lastError || client.subscriptionError)
 
@@ -30,7 +30,7 @@ function setPreference(key: 'use_system_proxy' | 'use_tun', value: boolean) {
 <template>
   <section data-reia-console class="clash-surface h-full flex flex-col gap-4">
     <header class="flex flex-wrap items-center justify-between gap-2">
-      <p class="text-sm font-bold">ReiaClash</p>
+      <p class="text-sm font-bold">客户端控制</p>
       <span class="clash-pill" :data-active="client.kernelReady">{{ client.kernelReady ? (client.coreVersion ? `${client.status?.core_kind === 'meow-rs' ? 'meow-rs' : 'mihomo'} ${client.coreVersion}` : '内核就绪') : '客户端已连接' }}</span>
     </header>
 
@@ -51,18 +51,18 @@ function setPreference(key: 'use_system_proxy' | 'use_tun', value: boolean) {
         </p>
       </div>
       <md-filled-button data-reia-master :aria-pressed="client.isEnabled || false" :disabled="disabled" @click="toggleProxy">
-        {{ client.operationBusy ? '正在应用…' : client.isEnabled ? '暂停代理' : '启动代理' }}
+        {{ client.operationBusy ? '正在应用…' : client.isEnabled ? '暂停接管' : '启动接管' }}
       </md-filled-button>
       <md-linear-progress v-if="client.operationBusy" indeterminate aria-label="正在应用客户端设置"></md-linear-progress>
     </div>
 
     <div class="grid sm:grid-cols-2 gap-2 text-sm">
-      <ClashSettingSwitch label="系统代理" :selected="!!settings?.use_system_proxy" :disabled="disabled" @change="setPreference('use_system_proxy', $event)" />
+      <ClashSettingSwitch label="系统接管" :selected="!!settings?.use_system_proxy" :disabled="disabled" @change="setPreference('use_system_proxy', $event)" />
       <ClashSettingSwitch label="TUN 模式" :selected="!!settings?.use_tun" :disabled="disabled" @change="setPreference('use_tun', $event)" />
     </div>
 
     <div class="flex flex-wrap items-center justify-end gap-1">
-      <RouterLink :to="{ name: 'ReiaSubscription' }" custom v-slot="{ href, navigate }"><md-text-button :href="href" @click="navigate">订阅同步</md-text-button></RouterLink>
+      <RouterLink :to="{ name: 'ReiaSubscription' }" custom v-slot="{ href, navigate }"><md-text-button :href="href" @click="navigate">配置同步</md-text-button></RouterLink>
       <RouterLink :to="{ name: 'ClashSettings' }" custom v-slot="{ href, navigate }"><md-text-button :href="href" @click="navigate">客户端设置</md-text-button></RouterLink>
     </div>
     <p v-if="error" role="alert" class="clash-error text-sm">{{ error }}</p>

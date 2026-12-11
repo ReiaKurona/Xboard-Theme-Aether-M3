@@ -41,7 +41,7 @@ const formatDate = (ts?: number) => {
 </script>
 
 <template>
-  <div class="p-5 md:p-6 rounded-[28px] bg-[var(--md-sys-color-surface-container)] border border-black/5 dark:border-transparent flex flex-col justify-between gap-4 shadow-sm hover:shadow-md transition-all group">
+  <div class="m3-surface p-5 md:p-6 rounded-[28px] bg-[var(--md-sys-color-surface-container)] border border-black/5 dark:border-transparent flex flex-col justify-between gap-4 shadow-sm hover:shadow-md transition-all group">
     <div>
       <!-- 顶栏：协议、倍率与在线指示灯 -->
       <div class="flex items-center justify-between mb-3">
@@ -55,7 +55,7 @@ const formatDate = (ts?: number) => {
         </div>
 
         <!-- 动态呼吸在线指示灯 -->
-        <div class="flex items-center gap-1.5" :title="isOnline ? '节点在线连通' : '节点离线维护'">
+        <div class="flex items-center gap-1.5" :title="isOnline ? '服务器在线' : '服务器离线'">
           <span
             class="w-2.5 h-2.5 rounded-full"
             :class="isOnline ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.6)] animate-pulse' : 'bg-red-500'"

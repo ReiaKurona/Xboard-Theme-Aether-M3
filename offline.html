@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#00639b">
+  <meta name="referrer" content="no-referrer">
+  <title>离线控制台</title>
+  <script type="module" src="/src/pwa/offline.ts"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <p id="site-title"></p>
+      <h1>离线控制台</h1>
+    </header>
+    <section id="snapshot" hidden aria-labelledby="plan-name">
+      <p class="label">最近同步的套餐</p>
+      <h2 id="plan-name"></h2>
+      <dl>
+        <div><dt>用量</dt><dd id="usage"></dd></div>
+        <div><dt>到期时间</dt><dd id="expiry"></dd></div>
+      </dl>
+      <p id="saved-at" class="label"></p>
+    </section>
+    <p id="empty">本机暂无可用的套餐摘要，请联网登录后同步。</p>
+    <p class="label">账户操作、配置链接和实时服务器状态需要联网。</p>
+    <div class="actions">
+      <a href="/">重新连接</a>
+      <button id="sign-out" type="button" hidden>退出本机账户</button>
+    </div>
+  </main>
+</body>
+</html>

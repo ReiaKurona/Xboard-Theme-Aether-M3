@@ -33,7 +33,7 @@ export class ReiaSubscriptionSync {
     } catch {
       if (generation !== this.generation || owner !== this.options.auth()) return
       this.owner = owner; this.retryAt = (this.options.now || Date.now)() + 60000
-      this.options.error('订阅同步暂未完成，稍后自动重试，也可手动安装订阅')
+      this.options.error('配置同步暂未完成，稍后自动重试，也可手动导入配置')
     } finally {
       this.busy = false
       if (this.pendingForce) { this.pendingForce = false; void this.tick(true) }

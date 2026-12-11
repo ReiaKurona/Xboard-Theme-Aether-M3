@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick } from 'vue'
 import { api } from '../../api/client'
+import { Operation } from '../../api/operations'
 import { useUserStore } from '../../stores/user'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
@@ -42,7 +43,7 @@ const fetchDetail = async () => {
   loading.value = true
   is500Error.value = false
   try {
-    const res: any = await api.get(`/user/ticket/fetch?id=${props.ticketId}`)
+    const res: any = await api.get(Operation.Tickets, { query: { id: props.ticketId } })
     const data = res.data ?? res
     ticketDetail.value = data
     messages.value = Array.isArray(data?.message) ? data.message : []
@@ -71,7 +72,7 @@ const handleReply = async () => {
   isReplying.value = true
   replyError.value = ''
   try {
-    await api.post('/user/ticket/reply', {
+    await api.post(Operation.ReplyToTicket, {
       id: props.ticketId,
       message: replyContent.value.trim()
     })
@@ -91,7 +92,7 @@ const handleClose = async () => {
   if (!props.ticketId) return
   isClosing.value = true
   try {
-    await api.post('/user/ticket/close', { id: props.ticketId })
+    await api.post(Operation.CloseTicket, { id: props.ticketId })
     if (ticketDetail.value) ticketDetail.value.status = 1
     emit('ticket-updated')
   } catch (err: any) {
@@ -126,7 +127,7 @@ watch(() => props.ticketId, fetchDetail, { immediate: true })
 
 <!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
-  <div class="h-full flex flex-col justify-between rounded-[32px] bg-[var(--md-sys-color-surface-container)] p-5 md:p-8 shadow-sm relative overflow-hidden min-h-[550px]">
+  <div class="m3-surface h-full flex flex-col justify-between rounded-[32px] bg-[var(--md-sys-color-surface-container)] p-5 md:p-8 shadow-sm relative overflow-hidden min-h-[550px]">
     <!-- 1. 顶栏：工单基本信息与结单按钮 -->
     <div v-if="ticketDetail" class="flex flex-col gap-3 pb-4 border-b border-[var(--md-sys-color-outline-variant)]/10 shrink-0">
       <div class="flex items-center justify-between">
@@ -219,7 +220,7 @@ watch(() => props.ticketId, fetchDetail, { immediate: true })
     <div v-else class="my-auto py-20 flex flex-col items-center justify-center text-center gap-3 opacity-40">
       <span class="material-symbols-outlined text-5xl">support_agent</span>
       <h3 class="text-lg font-black tracking-tight">请在左侧选择或发起新工单</h3>
-      <p class="text-xs max-w-xs">官方技术客服将竭诚为您排查节点故障与网络异常。</p>
+      <p class="text-xs max-w-xs">请描述遇到的问题，客服会在工单中回复。</p>
     </div>
 
     <!-- 3. 底部：Markdown 封装回复输入区 -->

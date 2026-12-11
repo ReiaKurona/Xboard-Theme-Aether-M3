@@ -1,120 +1,92 @@
-import fs from 'fs'
-import path from 'path'
-import { fileURLToPath } from 'url'
-import { execSync } from 'child_process'
+import { execFileSync } from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url))
-const rootDir = path.resolve(__dirname, '..')
-const distDir = path.resolve(rootDir, 'dist')
-const distAssetsDir = path.resolve(distDir, 'assets')
-
-const indexHtmlPath = path.resolve(distAssetsDir, 'index.html')
-if (!fs.existsSync(indexHtmlPath)) {
-  console.error('❌ 未找到构建产物，请先执行 npm run build')
-  process.exit(1)
+const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const distDir = path.join(rootDir, 'dist')
+const assetsDir = path.join(distDir, 'assets')
+const html = fs.readFileSync(path.join(assetsDir, 'index.html'), 'utf8')
+const wasmDir = path.join(assetsDir, 'wasm')
+if (!fs.existsSync(wasmDir) || !fs.readdirSync(wasmDir).some(file => file.endsWith('.wasm'))) {
+  throw new Error('构建结果中缺少 WASM 通信库，请先运行 npm run build。')
 }
-const htmlContent = fs.readFileSync(indexHtmlPath, 'utf-8')
-const iconFontLoader = fs.readFileSync(path.join(__dirname, 'icon-font-loader.js'), 'utf-8')
-
-// 替换为 Xboard 标准动态前缀
-const formatTag = (tag) => {
-  return tag
-    .replace(/(src|href)="\.\/assets\//g, '$1="/theme/{{$theme}}/assets/')
-    .replace(/(src|href)="\.\/(js|css)\//g, '$1="/theme/{{$theme}}/assets/$2/')
-    .replace(/(src|href)="\/(js|css)\//g, '$1="/theme/{{$theme}}/assets/$2/')
-    .replace(/(src|href)="(js|css)\//g, '$1="/theme/{{$theme}}/assets/$2/')
+const tags = html.match(/<script type="module"[^>]*><\/script>|<link rel="(?:stylesheet|modulepreload)"[^>]*>/g)
+if (!tags?.some(tag => tag.startsWith('<script'))) {
+  throw new Error('构建结果中缺少登录入口，请先运行 npm run build。')
 }
 
-const modulePreloadMatches = (htmlContent.match(/<link rel="modulepreload".*?>/g) || []).map(formatTag)
-const cssMatches = (htmlContent.match(/<link rel="stylesheet".*?>/g) || []).map(formatTag)
-const scriptMatches = (htmlContent.match(/<script type="module".*?><\/script>/g) || []).map(formatTag)
+const assetTags = tags.map(tag => tag.replace(/(src|href)="\.\//g, '$1="/theme/{{$theme}}/assets/'))
 
-const bladeTemplate = `<!DOCTYPE html>
+const bladeTemplate = `<!doctype html>
 <html lang="zh-CN">
 <head>
-  <meta charset="UTF-8">
+  <meta charset="utf-8">
   <meta name="referrer" content="no-referrer">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{{$title}}</title>
-  <link rel="icon" href="/theme/{{$theme}}/assets/favicon.ico" type="image/x-icon">
-  
+  <link rel="icon" href="/theme/{{$theme}}/assets/app-icon-192.png" type="image/png">
   @php
-    try {
-      $swSrc = public_path('theme/' . ($theme ?? 'MD3-Theme') . '/assets/sw.js');
-      $swDst = public_path('sw.js');
-      if (file_exists($swSrc) && (!file_exists($swDst) || filemtime($swSrc) > filemtime($swDst))) {
-          @copy($swSrc, $swDst);
+    $swSrc = public_path('theme/' . $theme . '/assets/sw.js');
+    $swDst = public_path('sw.js');
+    if (is_readable($swSrc) && (!is_readable($swDst) || hash_file('sha256', $swSrc) !== hash_file('sha256', $swDst))) {
+      $temporarySw = @tempnam(public_path(), 'aether-sw-');
+      if ($temporarySw !== false) {
+        if (@copy($swSrc, $temporarySw)) {
+          @chmod($temporarySw, 0644);
+          @rename($temporarySw, $swDst);
+        }
+        if (is_file($temporarySw)) {
+          @unlink($temporarySw);
+        }
       }
-      
-    } catch (\\Throwable $e) {}
+    }
+    $siteSettings = [
+      'title' => $title,
+      'description' => $description,
+      'assets_path' => '/theme/' . $theme . '/assets',
+      'background_url' => $theme_config['background_url'] ?? '',
+      'logo' => $logo,
+      'custom_html' => $theme_config['custom_html'] ?? '',
+      'komari_enabled' => (string) ($theme_config['komari_enabled'] ?? '0') === '1',
+      'komari_url' => $theme_config['komari_url'] ?? '',
+      'download_center_url' => $theme_config['download_center_url'] ?? '',
+      'activity_float_enabled' => (string) ($theme_config['activity_float_enabled'] ?? '1') === '1',
+      'activity_custom_code' => $theme_config['activity_custom_code'] ?? '',
+      'custom_icon_url' => $theme_config['custom_icon_url'] ?? '',
+    ];
   @endphp
-
-  ${modulePreloadMatches.join('\n  ')}
-
-  <!-- Xboard 全局运行时配置注入 -->
   <script>
-    window.routerBase = "/";
-    window.settings = {
-      title: '{{$title}}',
-      description: '{{$description}}',
-      assets_path: '/theme/{{$theme}}/assets',
-      version: '{{$version}}',
-      background_url: '{{$theme_config["background_url"] ?? ""}}',
-      logo: '{{$logo}}',
-      custom_html: {!! json_encode($theme_config['custom_html'] ?? '') !!},
-      komari_enabled: {!! json_encode(($theme_config['komari_enabled'] ?? '0') === '1') !!},
-      komari_url: {!! json_encode($theme_config['komari_url'] ?? '') !!},
-      download_center_url: {!! json_encode($theme_config['download_center_url'] ?? 'https://install.example.com') !!},
-      activity_float_enabled: {!! json_encode(($theme_config['activity_float_enabled'] ?? '1') === '1') !!},
-      activity_custom_code: {!! json_encode($theme_config['activity_custom_code'] ?? '') !!},
-      custom_icon_url: {!! json_encode($theme_config['custom_icon_url'] ?? '', JSON_HEX_TAG) !!},
-      clash_api_secret: {!! json_encode($theme_config['clash_api_secret'] ?? '') !!},
-      clash_api_endpoint: {!! json_encode($theme_config['clash_api_endpoint'] ?? 'http://localhost:9090') !!},
-    };
+    window.routerBase = '/';
+    window.settings = @json($siteSettings, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT);
   </script>
-
-  <script>${iconFontLoader}</script>
-
-  ${cssMatches.join('\n  ')}
+  ${assetTags.join('\n  ')}
 </head>
 <body>
   <div id="app"></div>
-  ${scriptMatches.join('\n  ')}
-  {!! $theme_config['custom_html'] ?? '' !!}
 </body>
 </html>`
 
-fs.writeFileSync(path.resolve(distDir, 'dashboard.blade.php'), bladeTemplate)
+fs.writeFileSync(path.join(distDir, 'dashboard.blade.php'), bladeTemplate)
+fs.copyFileSync(path.join(rootDir, 'theme.config.json'), path.join(distDir, 'config.json'))
 
-fs.copyFileSync(
-  path.resolve(rootDir, 'theme.config.json'),
-  path.resolve(distDir, 'config.json')
-)
-
-if (fs.existsSync(indexHtmlPath)) {
-  fs.unlinkSync(indexHtmlPath)
-}
-
-console.log('✅ Xboard 标准结构合成完毕！')
-
-// 🌟 核心修复：彻底消灭多余的 "." 目录，将 2 文件 1 目录直接置于 ZIP 第一级根目录
-const zipOutputPath = path.resolve(rootDir, 'MD3-Theme.zip')
-if (fs.existsSync(zipOutputPath)) {
-  fs.unlinkSync(zipOutputPath)
-}
-
-try {
-  // 直接以 dist 目录为当前上下文，精准打包 assets、dashboard.blade.php、config.json
-  if (process.platform === 'win32') {
-    execSync(`tar -a -cf "${zipOutputPath}" assets dashboard.blade.php config.json`, {
-      cwd: distDir
-    })
-  } else {
-    execSync(`zip -r "${zipOutputPath}" assets dashboard.blade.php config.json`, {
-      cwd: distDir
-    })
+function packZip(cwd, name, files, exclude) {
+  const zipPath = path.join(cwd === distDir ? rootDir : cwd, name)
+  const temporaryZip = zipPath.replace(/\.zip$/, `-${process.pid}.tmp.zip`)
+  try {
+    if (process.platform === 'win32') {
+      const exclusions = exclude ? [`--exclude=${exclude}`] : []
+      execFileSync('tar.exe', ['-a', '-cf', temporaryZip, ...exclusions, ...files], { cwd })
+    } else {
+      const exclusions = exclude ? ['-x', exclude] : []
+      execFileSync('zip', ['-q', '-r', temporaryZip, ...files, ...exclusions], { cwd })
+    }
+    fs.renameSync(temporaryZip, zipPath)
+    console.log(`已生成 ${zipPath}`)
+  } finally {
+    fs.rmSync(temporaryZip, { force: true })
   }
-  console.log(`🎁 【第一级根目录纯净 ZIP 打包成功】: ${zipOutputPath}`)
-} catch (e) {
-  console.error('打包压缩异常:', e)
 }
+
+packZip(distDir, 'MD3-Theme.zip', ['assets', 'dashboard.blade.php', 'config.json'], 'assets/index.html')
+packZip(path.join(rootDir, 'Plugin'), 'ThemeApiAdapter.zip', ['ThemeApiAdapter'])

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { api } from '../../api/client'
+import { Operation } from '../../api/operations'
 import KnowledgeArticleView from '../../components/knowledge/KnowledgeArticleView.vue'
 import '@material/web/textfield/outlined-text-field.js'
 import '@material/web/progress/circular-progress.js'
@@ -32,12 +33,8 @@ const fetchKnowledgeList = async () => {
   loading.value = true
   try {
     const lang = localStorage.getItem('lang') || 'zh-CN'
-    let url = `/user/knowledge/fetch?language=${encodeURIComponent(lang)}`
-    if (searchQuery.value.trim()) {
-      url += `&keyword=${encodeURIComponent(searchQuery.value.trim())}`
-    }
-
-    const res: any = await api.get(url)
+    const keyword = searchQuery.value.trim() || undefined
+    const res: any = await api.get(Operation.Knowledge, { query: { language: lang, keyword } })
     const data = res.data ?? res
     categoriesMap.value = (typeof data === 'object' && data !== null) ? data : {}
 
@@ -67,7 +64,7 @@ const handleSelectArticle = async (item: any) => {
 
   isDetailLoading.value = true
   try {
-    const res: any = await api.get(`/user/knowledge/fetch?id=${item.id}`)
+    const res: any = await api.get(Operation.Knowledge, { query: { id: item.id } })
     selectedArticle.value = res.data ?? res
   } catch (err: any) {
     selectedArticle.value = item
@@ -107,9 +104,9 @@ onUnmounted(() => {
 <template>
   <div class="flex flex-col gap-6 w-full overflow-hidden">
     <!-- 顶栏说明副标题 -->
-    <div class="flex items-center justify-between pb-1">
+    <div class="m3-page-lead m3-page-lead--tertiary flex items-center justify-between pb-1">
       <p class="text-xs md:text-sm opacity-60 leading-relaxed">
-        查阅客户端设置、网络节点连接教程与常见疑难排解文档。
+        查阅客户端设置和常见问题。
       </p>
 
       <div class="px-3 py-1 rounded-full text-xs font-bold bg-[var(--md-sys-color-surface-container)] flex items-center gap-1.5 shrink-0">

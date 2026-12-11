@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { api } from '../../api/client'
+import { Operation } from '../../api/operations'
 import TicketMarkdownEditor from './TicketMarkdownEditor.vue'
 import '@material/web/dialog/dialog.js'
 import '@material/web/button/filled-button.js'
@@ -22,7 +23,7 @@ const errorMsg = ref('')
 
 const priorityOptions = [
   { label: '低优先级 (日常闲聊/反馈)', value: 0 },
-  { label: '中等优先级 (节点异常/疑问)', value: 1 },
+  { label: '中等优先级 (服务异常或咨询)', value: 1 },
   { label: '高优先级 (网络严重阻断/加急)', value: 2 }
 ]
 
@@ -35,7 +36,7 @@ const handleCreateTicket = async () => {
   isSubmitting.value = true
   errorMsg.value = ''
   try {
-    await api.post('/user/ticket/save', {
+    await api.post(Operation.CreateTicket, {
       subject: subject.value.trim(),
       level: level.value,
       message: message.value.trim()

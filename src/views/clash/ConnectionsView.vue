@@ -114,7 +114,7 @@ onUnmounted(() => document.removeEventListener('visibilitychange', visibility))
         <div class="clash-stat"><dt>累计上传</dt><dd>{{ formatBytes(upload) }}</dd></div>
       </dl>
       <div class="clash-toolbar">
-        <md-outlined-text-field label="搜索域名、IP、进程、规则或节点" :value="search"
+        <md-outlined-text-field label="搜索域名、IP、进程、规则或线路" :value="search"
           @input="search = ($event.currentTarget as HTMLInputElement).value"></md-outlined-text-field>
         <ClashSelect label="连接状态" v-model="view" :options="views" />
         <ClashSelect label="协议" v-model="protocol" :options="protocols" />
@@ -131,7 +131,7 @@ onUnmounted(() => document.removeEventListener('visibilitychange', visibility))
 
     <section class="clash-surface grid gap-2" aria-label="连接列表">
       <div v-if="!rows.length" class="clash-empty">
-        {{ !client.isConnected ? '等待 ReiaClash 连接' : !client.kernelReady ? '等待内核就绪' : !received ? '等待连接数据…' : '当前筛选没有匹配的连接' }}
+        {{ !client.isConnected ? '等待本机客户端连接' : !client.kernelReady ? '等待内核就绪' : !received ? '等待连接数据…' : '当前筛选没有匹配的连接' }}
       </div>
       <template v-else>
         <div class="clash-table-scroll">

@@ -37,7 +37,7 @@ const parsedActivities = computed<string[]>(() => {
 <template>
   <div class="flex flex-col gap-6 w-full">
     <!-- 顶栏说明副标题 -->
-    <div class="flex items-center justify-between pb-1 select-none">
+    <div class="m3-page-lead m3-page-lead--tertiary flex items-center justify-between pb-1 select-none">
       <p class="text-xs md:text-sm opacity-60 leading-relaxed">
         参与本站限时福利、特惠充值与互动活动，解锁专属时长与流量权益。
       </p>
@@ -50,7 +50,7 @@ const parsedActivities = computed<string[]>(() => {
     <!-- 🌟 空状态：没有配置时友好提示 -->
     <div
       v-if="parsedActivities.length === 0"
-      class="p-12 md:p-16 rounded-[32px] bg-[var(--md-sys-color-surface-container)] border border-black/5 dark:border-transparent flex flex-col items-center justify-center text-center gap-3 shadow-sm select-none"
+      class="m3-surface p-12 md:p-16 rounded-[32px] bg-[var(--md-sys-color-surface-container)] border border-black/5 dark:border-transparent flex flex-col items-center justify-center text-center gap-3 shadow-sm select-none"
     >
       <div class="w-16 h-16 rounded-full bg-amber-500/15 text-amber-500 flex items-center justify-center mb-1">
         <span class="material-symbols-outlined text-4xl">celebration</span>

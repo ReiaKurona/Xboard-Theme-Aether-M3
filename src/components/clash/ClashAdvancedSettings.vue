@@ -37,9 +37,9 @@ const coreKinds = ['mihomo', 'meow-rs'].map(value => ({ value, label: value }))
 const stacks = ['mips', 'mixed', 'gvisor', 'system'].map(value => ({ value, label: value }))
 const dnsTypes = ['A', 'AAAA', 'CNAME', 'HTTPS', 'TXT'].map(value => ({ value, label: value }))
 const networkOptions = [
-  { key: 'use_system_proxy', label: '系统代理', description: '应用到支持系统代理的程序' },
+  { key: 'use_system_proxy', label: '系统接管', description: '应用到使用系统网络设置的程序' },
   { key: 'use_tun', label: 'TUN 模式', description: '通过虚拟网卡接管网络流量' },
-  { key: 'allow_lan', label: '允许局域网连接', description: '开放代理端口，控制接口仍限本机' },
+  { key: 'allow_lan', label: '允许局域网连接', description: '开放数据端口，控制接口仍限本机' },
 ] as const
 const maintenance = [
   { label: '重启内核', path: '/api/core/restart' },
@@ -47,7 +47,7 @@ const maintenance = [
   { label: '静默更新', path: '/api/agent/upgrade', body: { is_silent: true } },
 ]
 const ports = computed(() => [
-  { label: '混合代理', value: client.config?.['mixed-port'] },
+  { label: '混合端口', value: client.config?.['mixed-port'] },
   { label: 'HTTP', value: client.config?.port },
   { label: 'SOCKS', value: client.config?.['socks-port'] },
   { label: 'Redir', value: client.config?.['redir-port'] },
@@ -91,7 +91,7 @@ function flush(fakeIP = false) {
         <md-filled-tonal-button v-if="!client.isConnected" :disabled="client.isProbing" @click="client.connectByUser()">连接本机客户端</md-filled-tonal-button>
         <RouterLink :to="{ name: 'ReiaResources' }" custom v-slot="{ href, navigate }"><md-text-button :href="href" @click="navigate">外部资源管理</md-text-button></RouterLink>
         <RouterLink :to="{ name: 'ReiaStorage' }" custom v-slot="{ href, navigate }"><md-text-button :href="href" @click="navigate">存储与目录</md-text-button></RouterLink>
-        <RouterLink :to="{ name: 'ReiaSubscription' }" custom v-slot="{ href, navigate }"><md-text-button :href="href" @click="navigate">订阅同步</md-text-button></RouterLink>
+        <RouterLink :to="{ name: 'ReiaSubscription' }" custom v-slot="{ href, navigate }"><md-text-button :href="href" @click="navigate">配置同步</md-text-button></RouterLink>
       </div>
       <md-linear-progress v-if="client.operationBusy" indeterminate aria-label="正在应用客户端设置"></md-linear-progress>
       <p v-if="error || client.lastError" role="alert" class="clash-error">{{ error || client.lastError }}</p>
@@ -99,7 +99,7 @@ function flush(fakeIP = false) {
     </section>
 
     <section class="clash-surface grid gap-3" aria-labelledby="reia-network-heading">
-      <h2 id="reia-network-heading" class="clash-heading">代理与网络</h2>
+      <h2 id="reia-network-heading" class="clash-heading">网络接管</h2>
       <ClashSettingSwitch label="接管流量" :selected="client.isEnabled" :disabled="settingsDisabled"
         @change="run('/api/agent/master', { enable: $event })" />
       <ClashSettingSwitch v-for="item in networkOptions" :key="item.key" :label="item.label" :description="item.description"
@@ -115,7 +115,7 @@ function flush(fakeIP = false) {
         </template>
       </div>
       <p v-if="client.status" class="clash-muted text-xs">
-        系统代理 {{ client.status.real_system_proxy ? '已接管' : '未接管' }} · TUN {{ client.status.real_tun ? '已接管' : '未接管' }}
+        系统接管 {{ client.status.real_system_proxy ? '已接管' : '未接管' }} · TUN {{ client.status.real_tun ? '已接管' : '未接管' }}
         <span v-if="client.status.real_tun_device"> · {{ client.status.real_tun_device }}</span>
       </p>
       <dl v-if="ports.length" class="clash-stat-grid">
@@ -139,7 +139,7 @@ function flush(fakeIP = false) {
       </div>
       <ClashSettingSwitch label="登录时启动客户端" :selected="!!client.systemStatus?.autostart_enabled"
         :disabled="unavailable || !client.systemStatus" @change="run('/api/system/autostart', { enable: $event })" />
-      <ClashSettingSwitch label="开启时静默启动代理" description="开启后将同时注册登录启动项。TUN 所需授权仍由系统确认。"
+      <ClashSettingSwitch label="登录时静默接管流量" description="开启后将同时注册登录启动项。TUN 所需授权仍由系统确认。"
         :selected="!!client.systemStatus?.silent_proxy_on_login" :disabled="unavailable || !client.systemStatus"
         @change="run('/api/system/autostart/proxy', { enable: $event })" />
       <md-dialog ref="removeDialog">

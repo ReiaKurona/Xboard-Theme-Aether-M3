@@ -5,21 +5,18 @@ import NoticeCard from '../../components/dashboard/NoticeCard.vue'
 import SubscriptionCard from '../../components/dashboard/SubscriptionCard.vue'
 import ClientConfigCard from '../../components/dashboard/ClientConfigCard.vue'
 import ReiaConsoleCard from '../../components/clash/ReiaConsoleCard.vue'
-
-// 🌟 引入拆分后的 3 个独立卡片
 import ClashTrafficCard from '../../components/clash/ClashTrafficCard.vue'
 import ClashModeCard from '../../components/clash/ClashModeCard.vue'
 import ClashOutboundCard from '../../components/clash/ClashOutboundCard.vue'
 import { useClashStore } from '../../stores/clash'
 
-const clashStore = useClashStore()
-
+const client = useClashStore()
 const isEditMode = ref(false)
 const draggedIndex = ref<number | null>(null)
 const dragOverIndex = ref<number | null>(null)
 
 export interface DashboardCardConfig {
-  id: 'subscription' | 'traffic' | 'client' | 'notice' | 'clash_traffic' | 'clash_mode' | 'clash_outbound' | 'reia_control'
+  id: 'subscription' | 'traffic' | 'client' | 'notice' | 'reia_control' | 'clash_traffic' | 'clash_mode' | 'clash_outbound'
   name: string
   size: '4x2' | '2x2'
   visible: boolean
@@ -27,26 +24,35 @@ export interface DashboardCardConfig {
 
 // 🌟 默认布局清单：包含拆开后的每张独立卡片
 const DEFAULT_LAYOUT: DashboardCardConfig[] = [
-  { id: 'reia_control', name: 'ReiaClash 控制台', size: '4x2', visible: true },
-  { id: 'subscription', name: '套餐订阅', size: '4x2', visible: true },
-  { id: 'clash_traffic', name: 'Mihomo 实时吞吐', size: '2x2', visible: true },
-  { id: 'clash_mode', name: '分流模式切换', size: '2x2', visible: true },
-  { id: 'clash_outbound', name: '当前出站节点', size: '4x2', visible: true },
+  { id: 'reia_control', name: '本机客户端', size: '4x2', visible: true },
+  { id: 'subscription', name: '我的套餐', size: '4x2', visible: true },
+  { id: 'clash_traffic', name: '本机实时流量', size: '2x2', visible: true },
+  { id: 'clash_mode', name: '分流模式', size: '2x2', visible: true },
+  { id: 'clash_outbound', name: '当前线路', size: '4x2', visible: true },
   { id: 'traffic', name: '流量趋势分析', size: '2x2', visible: true },
-  { id: 'client', name: '快捷客户端接入', size: '2x2', visible: true },
+  { id: 'client', name: '客户端 App', size: '2x2', visible: true },
   { id: 'notice', name: '最新系统广播', size: '4x2', visible: true }
 ]
 
 const layoutCards = ref<DashboardCardConfig[]>([])
+const clientCardIds = new Set(['reia_control', 'clash_traffic', 'clash_mode', 'clash_outbound'])
 
 const loadLayout = () => {
   try {
     const raw = localStorage.getItem('xboard_dashboard_layout_v3')
     if (raw) {
-      layoutCards.value = JSON.parse(raw)
-      const subscription = layoutCards.value.find(card => card.id === 'subscription' && card.name === '套餐订阅与无头控制')
-      if (subscription) subscription.name = '套餐订阅'
-      if (!layoutCards.value.some(card => card.id === 'reia_control')) layoutCards.value.unshift({ id: 'reia_control', name: 'ReiaClash 控制台', size: '4x2', visible: true })
+      const saved: Partial<DashboardCardConfig>[] = JSON.parse(raw)
+      const cards = new Map(DEFAULT_LAYOUT.map(card => [card.id, { ...card }]))
+      const restored: DashboardCardConfig[] = []
+      for (const item of saved) {
+        const card = item?.id && cards.get(item.id)
+        if (!card) continue
+        card.visible = typeof item.visible === 'boolean' ? item.visible : card.visible
+        if (item.size === '4x2' || item.size === '2x2') card.size = item.size
+        restored.push(card)
+        cards.delete(card.id)
+      }
+      layoutCards.value = [...restored, ...cards.values()]
       return
     }
   } catch {}
@@ -81,18 +87,18 @@ const onDragEnd = () => {
   dragOverIndex.value = null
 }
 
-onMounted(() => {
-  loadLayout()
-  clashStore.init()
-})
+onMounted(loadLayout)
 </script>
 
 <template>
   <div class="flex flex-col gap-6 w-full">
     <!-- 仪表盘控制栏 -->
-    <div class="flex items-center justify-between pb-1 min-h-[36px]">
+    <div class="m3-page-lead m3-page-lead--tools flex items-center justify-between pb-1 min-h-[36px]">
       <div>
-        <button v-if="!clashStore.isConnected" @click="clashStore.connectByUser()" class="text-xs opacity-60 hover:opacity-100 text-[var(--md-sys-color-primary)]" title="正在自动探测；浏览器需要本地网络授权时可点击连接">连接本机客户端</button>
+        <RouterLink v-if="!isEditMode" :to="{ name: 'ClashOverview' }" class="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-bold text-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-surface-container-high)]">
+          <span class="material-symbols-outlined text-base" aria-hidden="true">devices</span>
+          本机客户端
+        </RouterLink>
         <span v-if="isEditMode" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/20 text-amber-500 animate-pulse">
           自由布局编辑中
         </span>
@@ -121,7 +127,7 @@ onMounted(() => {
     <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 auto-rows-min w-full">
       <template v-for="(card, idx) in layoutCards" :key="card.id">
         <div
-          v-if="(card.visible || isEditMode) && (!(card.id.startsWith('clash_') || card.id === 'reia_control') || clashStore.isConnected)"
+          v-if="(card.visible || isEditMode) && (!clientCardIds.has(card.id) || client.isConnected)"
           :draggable="isEditMode"
           @dragstart="onDragStart(idx)"
           @dragover.prevent="onDragOver(idx)"
@@ -153,28 +159,18 @@ onMounted(() => {
             </button>
           </div>
 
-          <!-- 1. 深度融合 FlClash 的我的订阅卡片 -->
           <ReiaConsoleCard v-if="card.id === 'reia_control'" />
-          <SubscriptionCard v-else-if="card.id === 'subscription'" />
-          
-
-          <!-- 🌟 2. 独立卡片：Mihomo 实时吞吐 -->
           <ClashTrafficCard v-else-if="card.id === 'clash_traffic'" />
-
-          <!-- 🌟 3. 独立卡片：分流路由模式切换 -->
           <ClashModeCard v-else-if="card.id === 'clash_mode'" />
-
-          <!-- 🌟 4. 独立卡片：当前出站节点 (点击整卡直达代理页) -->
           <ClashOutboundCard v-else-if="card.id === 'clash_outbound'" />
-
-          <!-- 5. 流量趋势图 -->
+          <SubscriptionCard v-else-if="card.id === 'subscription'" />
           <TrafficChart v-else-if="card.id === 'traffic'" />
 
           <!-- 6. 快捷客户端接入 -->
           <ClientConfigCard v-else-if="card.id === 'client'" />
 
           <!-- 7. 系统公告广播 -->
-          <div v-else-if="card.id === 'notice'" class="h-full p-6 md:p-7 rounded-[32px] bg-[var(--md-sys-color-surface-container)] shadow-sm">
+          <div v-else-if="card.id === 'notice'" class="m3-surface h-full p-6 md:p-7 rounded-[32px] bg-[var(--md-sys-color-surface-container)] shadow-sm">
             <NoticeCard />
           </div>
         </div>

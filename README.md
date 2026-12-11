@@ -2,7 +2,11 @@
 
 # 🌌 Xboard MD3 : Next-Gen Theme & Binary Accelerator
 
-本地版本已接入 **ReiaClash**：首页自动发现与控制台显隐、Agent 总开关与设置、每 4 小时网页订阅同步，以及客户端启动/每 12 小时后台刷新。原套餐订阅卡和多客户端导入保留。部署、手动订阅页与回归命令见 [ReiaClash 接入说明](docs/reia-integration.md)。
+从 1.6.0 起，访问登录页时按需加载登录、注册和找回密码界面。服务端会话验证通过后，浏览器才加载控制台。首页提供套餐、配置链接和客户端 App，服务器状态可从导航栏查看。
+
+1.7.0 使用 Rust WASM 通信库。Vue 传入操作编号和参数。WASM 使用浏览器 Web Crypto 加密操作编号，再通过 HTTPS 向统一网关发出请求。真实 Xboard 路径和允许的 HTTP 方法只存在后端插件的映射表中。
+
+1.9.0 配合 Theme API Adapter 1.2.0 优先使用 `/-/channel`。旧插件仍可用原入口完成公钥握手。已经提交的操作不会切换入口重发。登录后可在 [本机客户端](docs/reia-integration.md) 中管理线路、安装配置或查看实时状态。
 
 > 基于 **Google Material Design 3** 设计语言打造的次世代网络管理面板开源主题。
 > 搭载全新 **MessagePack** 二进制化json传输加速引擎，并内嵌 E2EE 零知识资源管理中心接口与 Komari 探针无特权安全遥测系统。
@@ -10,7 +14,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 [![Vue 3](https://img.shields.io/badge/Vue-3.5.44+-brightgreen.svg)](https://vuejs.org/)
 [![Vite](https://img.shields.io/badge/Vite-8.3.4+-purple.svg)](https://vitejs.dev/)
-[![Node](https://img.shields.io/badge/NodeJS-24.19.2+-green.svg)](https://nodejs.org)
+[![Node](https://img.shields.io/badge/Node.js-24-green.svg)](https://nodejs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6.0.3-blue.svg)](https://www.typescriptlang.org/)
 [![Material 3](https://img.shields.io/badge/Material%20Design-3%20Expressive-blue.svg)](https://m3.material.io/)
 
@@ -67,9 +71,11 @@
 
 ##  核心特性亮点
 
-### 1. 双重全链路反检测与路径混淆 (Anti-DPI & Fingerprint Eradication)
-* **URL 动态加盐哈希栈**：采用客户端独立熵源（Master Seed + 瞬时 Salt），地址栏始终呈现为高熵乱码（如 `/#/f34fd323e...`）。**每次页面刷新或路由切换自动重新洗牌变幻**，彻底失效基于关键词的审查规则；同时内置逃生引擎，对邮件免密链接与邀请码保持 100% 向下兼容。
-* **API 动态网关 (RC4 Stream Cipher)**：发出的接口路径在出站前动态混淆加密（如 `/api/v1/user/server/fetch` 突变为 `/api/v1/e/8a4f9b...`），连带查询参数一同加密隐藏；外部审查无法截获任何 `server`、`plan`、`subscribe` 等敏感明文端点。
+### 1. 登录按需加载与离线控制台
+
+- 登录页免于加载控制台模块、活动和自定义页脚。Xboard 直接托管的静态文件仍可通过公开 URL 获取。
+- 兼容邮件登录和邀请码。面板请求由 ThemeApiAdapter 的操作白名单转发，继续执行 Xboard 的路由鉴权。浏览器可检查公开网关、请求参数、响应及第三方服务 URL。
+- 登录后自动缓存离线界面与最近同步的套餐、到期时间和用量。配置链接、登录凭据和原始 API 响应不写入离线缓存。退出或切换账号会清除对应的本地摘要。
 
 ### 2. 纯正 MD3 物理动效与液态美学
 - **真·液态玻璃 (Liquid Glass)**：底栏与顶栏摒弃生硬的单层高斯模糊，采用比背景深 10% 的物理胶质基底，配备边缘 $1.5\text{px}$ 棱镜水滴彩虹色散光折射（Rainbow Dispersion）。
@@ -78,7 +84,7 @@
 
 ### 3. 透明 MessagePack 二进制传输
 - 配合专属 companion 插件 `ThemeApiAdapter`，前端使用 `Accept: application/msgpack`。
-- **绝对安全**：后端在数据出站的最后一毫米进行透明编码，请求 100% 经过 Xboard 原生中间件、鉴权机制与权限过滤，零越权风险。
+- 接口授权依赖 Xboard 服务端的鉴权与权限检查。
 - **性能飞跃**：网络传输体积减少 30%~50%，前端直接于内存中解析 TypedArray，彻底解决大 JSON 词法解析阻塞主线程导致的掉帧。
 
 ### 4. Google 风格多账号免密无缝热切换
@@ -106,15 +112,18 @@
 ##  项目架构组成
 
 ```text
-├── plugins/
-│   └── ThemeApiAdapter/     # [后端插件] Xboard 官方透明二进制传输加速中间件
+├── Plugin/
+│   └── ThemeApiAdapter/     # [后端插件] Xboard 主题通信网关
 ├── src/                     # [前端源码] Vue 3.5 + TypeScript + Vite 主题工程
+├── wasm/
+│   └── transport/           # [通信源码] Rust WASM
 ├── public/
 │   └── sw.js                # [流媒体核心] E2EE 虚拟切片流控 Service Worker
 ├── scripts/
-│   └── pack-theme.mjs       # [构建流水线] 自动化 POSIX 正斜杠目录级主题打包脚本
+│   ├── build-wasm.mjs       # [构建流水线] 编译 WASM 和生成前端绑定
+│   └── pack-theme.mjs       # [构建流水线] 生成主题和后端插件 ZIP
 ├── theme.config.json        # [主题配置元文件] Xboard 后台可视设置项声明
-└── API_DEVELOPMENT.md       # [核心文档] Xboard 客户端 API 权威参考手册
+└── API-GuideBook.md         # [开发文档] Xboard 客户端 API 参考
 ```
 
 ---
@@ -123,9 +132,9 @@
 
 整个项目分为 **后端加速插件** 与 **前端主题包** 两个独立部分，完全解耦：
 
-### 第一步：安装后端安全路径混淆与加速插件 `ThemeApiAdapter` (务必！否则无法正常工作)
+### 第一步 安装 ThemeApiAdapter 1.1.1
 
-本插件采用纯 PHP 实现，**服务器无需安装任何 PECL C 语言扩展，上传即用**。
+主题 1.7.1 需要同时升级后端插件。启用 PHP OpenSSL 扩展，并保证 Xboard 可写 `storage/app/theme-api-adapter/`。首次请求会在这个非公开目录生成网关私钥。多实例部署需要共享这个目录。通过 HTTPS 提供面板，并让请求转发规则允许 `GET /api/v1/t/key` 和 `POST /api/v1/t/{cipher}`。静态服务器可把 `.wasm` 配置为 `application/wasm`，以启用流式编译。
 
 1. 进入 Releases 页面下载 `ThemeApiAdapter.zip`或者下载仓库的 **/Plugin** 目录里面的所有内容（不含Plugin文件夹本身）自行压缩为zip；
 2. 登录 Xboard 管理后台 -> **插件管理** -> 点击 **上传插件**，上传 ZIP 文件；
@@ -138,12 +147,24 @@
    php artisan octane:reload
    ```
 
+网关仅分发主题需要的操作。Xboard 原有公开接口的访问规则由服务器配置管理。下载中心、Komari 和音乐服务使用各自的公开地址。
+
 ### 第二步：安装前端主题 `MD3-Theme`
 
 1. 进入 Releases 页面下载最新的 `MD3-Theme.zip`；
 2. 登录 Xboard 管理后台 -> **主题管理** -> 点击 **上传主题**；
 3. 在主题列表中找到 `MD3-Theme`，点击 **切换使用**；
 4. 点击该主题的 **配置 / 设置**，根据需求调整后台选项并保存。
+
+### PWA 部署
+
+使用 HTTPS，在浏览器登录一次，等待控制台显示“离线界面已缓存”。浏览器支持时可选择“安装控制台 App”。iPhone 或 iPad 可通过 Safari 的分享菜单添加到主屏幕。断网时重新打开站点或已安装的 App 可查看套餐摘要，互动功能需要恢复联网。
+
+站点根路径 `/sw.js` 需要提供当前主题包内的 `assets/sw.js`，并以 JavaScript 内容类型返回。主题模板会在 Xboard 的 public 目录可写时自动更新。有独立静态文件部署或只读挂载时，将主题包内的文件同步到该路径即可。
+
+### 构建 WASM 与打包
+
+从源码打包请先完成[本地开发环境配置](#本地二次开发指南)，然后在仓库根目录运行 `npm run pack`。主题 ZIP 已包含编译后的 WASM。
 
 ### 第三步：配置独立安全下载存储中心 (可选)
 
@@ -159,14 +180,14 @@
 
 | 配置项标签 | 字段名 | 类型 | 说明 |
 | :--- | :--- | :--- | :--- |
-| **自定义页脚 HTML** | `custom_html` | textarea | 允许注入统计脚本、自定义外挂浮动挂件等 |
+| **自定义页脚 HTML** | `custom_html` | textarea | 在登录后的控制台载入自定义脚本和挂件 |
 | **站点背景图 URL** | `background_url` | input | 覆盖全站主体的背景图片链接 |
-| **开启 Komari 探针监控** | `komari_enabled` | select | 是否在节点列表展示母机实时遥测数据卡片 |
+| **开启 Komari 探针监控** | `komari_enabled` | select | 是否在服务器状态页展示实时监控 |
 | **Komari 探针公开地址** | `komari_url` | input | 你的探针访问端点，如 `https://stat.example.com` (末尾勿加斜杠) |
 | **下载中心 Node 服务地址** | `download_center_url` | input | 专属加密资源库 API 地址，如 `https://install.example.com` |
 | **开启全站活动悬浮窗** | `activity_float_enabled` | select | 当有活动时，是否在非首页右下角呈现 75% 不透明度 FAB 按钮 |
 | **活动自定义代码** | `activity_custom_code` | textarea | 支持万能 HTML/CSS/JS 注入，使用一组 ````` ```` ```` `````包裹实现多活动分卡 |
-| **自定义MD图标库 / 字体地址 (可选)** | `activity_custom_code` | textarea | 解决官方源加载慢导致图标错乱问题，留空默认走官方源。可填腾讯云OSS等woff2直链或各种开源镜像 |
+| **自定义 MD 图标库 / 字体地址** | `custom_icon_url` | input | 控制台可使用自定义 CSS 或 WOFF2，省略时使用内置图标字体 |
 
 ###  多活动语法注入示例
 在“活动自定义代码”文本框中输入：
@@ -194,48 +215,64 @@
 ##  本地二次开发指南
 
 ### 1. 准备本地环境
-- 环境要求：
-1. NodeJS >= 24.19.2
-2. Vue >= 3.5.44
-3. Vite >= 8.3.4
-4. Typescript = 6.0.3
 
-```bash
-# 克隆仓库
+安装 Node.js 24、npm 和 Rust 稳定工具链（含 `rustup`、`cargo`）。生成 ZIP 时，Windows 需要 `tar.exe`，macOS 和 Linux 需要 `zip`。
+
+首次在本机开发时运行以下命令。Vue、Vite 和 TypeScript 依赖由 `npm ci` 按锁文件安装。
+
+```sh
 git clone https://github.com/ReiaKurona/Xboard-Theme-Aether-M3.git
-cd Xboard-Theme-MD3-Expressive
-
-# 安装依赖
-npm install
+cd Xboard-Theme-Aether-M3
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --version 0.2.129 --locked
+npm ci
 ```
 
+如果已下载 `wasm-bindgen` 0.2.129，可通过 `AETHER_WASM_BINDGEN` 指定其可执行文件的绝对路径。通过 Cargo 安装时，请确保 `wasm-bindgen --version` 能在当前终端运行。
+
 ### 2. 本地开发与联调代理
-打开 `vite.config.ts`，配置开发代理将 API 指向你的 Xboard 测试后端：
+
+在 `vite.config.ts` 的 `server.proxy` 中，把以下入口指向已启用 Theme API Adapter 的 Xboard 测试后端。
+
 ```typescript
 server: {
   proxy: {
+    '/-/channel': {
+      target: 'https://your-xboard-site.com',
+      changeOrigin: true,
+    },
     '/api': {
       target: 'https://your-xboard-site.com',
-      changeOrigin: true
-    }
-  }
+      changeOrigin: true,
+    },
+  },
 }
 ```
-启动开发服务：
-```bash
+
+`npm run dev` 会先生成 WASM，再启动 Vite。打开终端打印的本地地址（通常为 `http://localhost:5173/`），使用测试账号登录验证控制台。
+
+```sh
 npm run dev
 ```
-打开 `http://localhost:5173/#/dashboard` 即可脱离 Laravel 环境进行纯正的前端单页调试。
+
+通信库源码在 `wasm/transport/src/lib.rs`，Vue 调用入口在 `src/api/transport.ts`，服务端操作表在 `Plugin/ThemeApiAdapter/Controllers/GatewayController.php`。修改 Rust 源码后，重新运行 `npm run build:wasm` 生成绑定。
 
 ### 3. 一键编译与规范打包
-本项目配备专有的构建流水线：
-```bash
-npm run build:theme
+
+发布时先更新 `theme.config.json` 的 `version`，再在仓库根目录运行。
+
+```sh
+npm run pack
 ```
-该指令会自动执行：
-1. `vue-tsc --noEmit`（严格类型安全核验）；
-2. `vite build`（CSS 完整单包聚合 + JS 依赖拓扑智能切片）；
-3. 执行 `scripts/pack-theme.mjs`，在根目录打包出严格符合 Linux POSIX 规范的 `MD3-Theme.zip`（内含根目录一级 `dashboard.blade.php`、`config.json` 与 `assets/` 文件夹），可直接上传至服务器。
+
+`npm run pack` 会依次编译 Rust WASM、生成前端绑定、运行 Vue 类型检查、构建前端并生成以下两个 ZIP。`npm run build:theme` 也会执行同一流程。
+
+| 产物 | 内容与用途 |
+| --- | --- |
+| `MD3-Theme.zip` | 包含 `dashboard.blade.php`、`config.json` 和 `assets/`（含 WASM）。上传到 Xboard 的主题管理。 |
+| `Plugin/ThemeApiAdapter.zip` | 包含后端通信网关。上传到 Xboard 的插件管理。 |
+
+只需要构建产物时可运行 `npm run build`，输出在 `dist/assets/`。只需要重编译通信库时可运行 `npm run build:wasm`。
 
 ---
 

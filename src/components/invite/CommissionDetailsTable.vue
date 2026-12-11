@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { api } from '../../api/client'
+import { Operation } from '../../api/operations'
 import { useUserStore } from '../../stores/user'
 import '@material/web/progress/circular-progress.js'
 
@@ -25,7 +26,7 @@ const fetchCommissionDetails = async (page = 1) => {
   currentPage.value = page
   loading.value = true
   try {
-    const res: any = await api.get(`/user/invite/details?current=${page}&page_size=${pageSize}`)
+    const res: any = await api.get(Operation.InviteHistory, { query: { current: page, page_size: pageSize } })
     // 返回格式: { data: [...], total }
     details.value = res.data || []
     total.value = res.total || 0
@@ -53,7 +54,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="p-6 md:p-8 rounded-[32px] bg-[var(--md-sys-color-surface-container)] border border-black/5 dark:border-transparent shadow-sm flex flex-col justify-between gap-5 h-full">
+  <div class="m3-surface p-6 md:p-8 rounded-[32px] bg-[var(--md-sys-color-surface-container)] border border-black/5 dark:border-transparent shadow-sm flex flex-col justify-between gap-5 h-full">
     <div>
       <div class="flex items-center justify-between mb-2">
         <div class="flex items-center gap-2.5">

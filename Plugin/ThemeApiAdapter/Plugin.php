@@ -3,6 +3,7 @@
 namespace Plugin\ThemeApiAdapter;
 
 use App\Services\Plugin\AbstractPlugin;
+use Plugin\ThemeApiAdapter\Controllers\GatewayController;
 
 class Plugin extends AbstractPlugin
 {
@@ -15,11 +16,6 @@ class Plugin extends AbstractPlugin
                 \Plugin\ThemeApiAdapter\Middleware\BinaryInterceptor::class
             );
         }
-
-        $this->filter('guest_comm_config', function ($config) {
-            $config['theme_api_accelerated'] = $this->getConfig('enable_acceleration', true);
-            return $config;
-        });
 
         // 🌟 新增：Service Worker 根作用域双重响应通道
         app('router')->get('/sw.js', function () {
@@ -40,11 +36,11 @@ class Plugin extends AbstractPlugin
             return response('// sw not found', 404);
         });
 
-        // 🌟 核心：注册通配动态混淆 API 网关 (支持 GET/POST/PUT/DELETE 等全请求方法)
-        app('router')->any(
-            '/api/v1/e/{cipher}',
-            [\Plugin\ThemeApiAdapter\Controllers\GatewayController::class, 'dispatchGateway']
-        )->where('cipher', '[A-Za-z0-9]+');
-
+        $router = app('router');
+        foreach (['/-/channel', '/api/v1/t'] as $prefix) {
+            $router->get($prefix . '/key', [GatewayController::class, 'publicKey']);
+            $router->post($prefix . '/{cipher}', [GatewayController::class, 'dispatchGateway'])
+                ->where('cipher', '[A-Za-z0-9_-]{342}');
+        }
     }
 }

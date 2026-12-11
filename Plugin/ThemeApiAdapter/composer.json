@@ -4,6 +4,7 @@
     "type": "library",
     "require": {
         "php": ">=8.1",
+        "ext-openssl": "*",
         "rybakit/msgpack": "^0.9"
     }
 }

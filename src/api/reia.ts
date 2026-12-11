@@ -59,7 +59,7 @@ export class ReiaApi {
       const headers: Record<string, string> = {};
       if (body !== undefined) headers['Content-Type'] = 'application/json';
       if (options.core) {
-        if (!this.secret) throw new ReiaError('ReiaClash 尚未连接', 'not_connected');
+        if (!this.secret) throw new ReiaError('本机客户端尚未连接', 'not_connected');
         headers.Authorization = `Bearer ${this.secret}`;
       }
       sent = true;
@@ -74,7 +74,7 @@ export class ReiaApi {
       return data as T;
     } catch (error) {
       if (error instanceof ReiaError) throw error;
-      throw new ReiaError(abort.signal.aborted ? '请求超时或已取消，请先查询实际状态' : '无法连接 ReiaClash，请检查客户端与浏览器本地网络权限',
+      throw new ReiaError(abort.signal.aborted ? '请求超时或已取消，请先查询实际状态' : '无法连接本机客户端，请检查客户端与浏览器本地网络权限',
         abort.signal.aborted ? 'aborted' : 'network_error', write && sent);
     } finally {
       clearTimeout(timer); options.signal?.removeEventListener('abort', cancel);
@@ -87,13 +87,13 @@ export class ReiaApi {
     const generation = ++this.generation;
     try {
       const health = await this.request(this.agentBase, '/api/health', 'GET', undefined, { signal, timeout: 5000 });
-      if (health?.status !== 'ok' || typeof health.agent_version !== 'string' || !Number.isInteger(health.agent_pid)) throw new ReiaError('本机接口不是 ReiaClash', 'invalid_agent');
+      if (health?.status !== 'ok' || typeof health.agent_version !== 'string' || !Number.isInteger(health.agent_pid)) throw new ReiaError('无法识别本机客户端', 'invalid_agent');
       const page = new URL(window.location.href);
       this.coreBusy = health.core_busy === true;
       if (generation !== this.generation || signal?.aborted) throw new ReiaError('连接已取消', 'aborted');
       if (this.session && this.agentPID === health.agent_pid && this.pairedURL === page.href) return this.session;
       const session = await this.request(this.agentBase, '/api/handshake', 'POST', { panel_origin: page.origin, panel_url: page.href }, { signal, timeout: 5000, handshake: true });
-      if (!session?.mihomo_controller?.secret || session.mihomo_controller.api_base !== this.coreBase) throw new ReiaError('ReiaClash 握手无效', 'invalid_handshake');
+      if (!session?.mihomo_controller?.secret || session.mihomo_controller.api_base !== this.coreBase) throw new ReiaError('本机客户端握手无效', 'invalid_handshake');
       if (generation !== this.generation || signal?.aborted) throw new ReiaError('连接已取消', 'aborted');
       this.secret = session.mihomo_controller.secret; this.agentPID = health.agent_pid;
       this.pairedURL = page.href; this.session = session;
@@ -103,8 +103,9 @@ export class ReiaApi {
     }
   }
   disconnect() { ++this.generation; this.secret = ''; this.agentPID = 0; this.pairedURL = ''; this.session = undefined; this.coreBusy = false }
+  supports(feature: string) { return this.session?.features?.includes(feature) === true }
   socket(path: string, params: Record<string, string> = {}) {
-    if (!this.secret) throw new ReiaError('ReiaClash 尚未连接', 'not_connected');
+    if (!this.secret) throw new ReiaError('本机客户端尚未连接', 'not_connected');
     const url = new URL(path, this.coreBase);
     if (!path.startsWith('/') || url.origin !== this.coreBase) throw new ReiaError('无效的实时接口');
     url.protocol = 'ws:'; url.search = new URLSearchParams({ ...params, token: this.secret }).toString();

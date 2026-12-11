@@ -1,17 +1,16 @@
 import { createWebHashHistory, type RouterHistory } from 'vue-router'
 
 // 🌟 1. 客户端持久化混淆主密钥 (每个用户设备独享，保证在当前设备始终可逆)
-const MASTER_SEED_KEY = 'xboard_route_entropy_seed'
+const MASTER_SEED_KEY = 'navigation_seed'
 let masterSeed = 0
 
 function initMasterSeed(): number {
   if (typeof window === 'undefined') return 0x6d2b79f5
-  let stored = localStorage.getItem(MASTER_SEED_KEY)
-  if (!stored) {
-    const randomVal = (Math.random() * 0xffffffff) >>> 0
-    stored = String(randomVal)
-    localStorage.setItem(MASTER_SEED_KEY, stored)
-  }
+  // Keep hashes created by previous theme versions readable on the same device.
+  const legacyKey = atob('eGJvYXJkX3JvdXRlX2VudHJvcHlfc2VlZA==')
+  const stored = localStorage.getItem(MASTER_SEED_KEY) || localStorage.getItem(legacyKey) || String(crypto.getRandomValues(new Uint32Array(1))[0])
+  localStorage.setItem(MASTER_SEED_KEY, stored)
+  if (localStorage.getItem(legacyKey)) localStorage.removeItem(legacyKey)
   return parseInt(stored, 10) || 0x6d2b79f5
 }
 

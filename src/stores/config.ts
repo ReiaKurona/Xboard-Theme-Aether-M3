@@ -1,6 +1,8 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { api } from '../api/client'
+import { AuthOperation } from '../api/authOperations'
+import { getTransportIssue, transportMessages } from '../api/transportErrors'
 
 export interface SiteConfig {
   tos_url: string | null
@@ -15,26 +17,34 @@ export interface SiteConfig {
   app_description: string // 站点描述 (例如你站点的 "New ME!")
   app_url: string         // 站点域名 URL
   logo: string | null     // Logo 图片地址
-  theme_api_accelerated?: boolean
 }
 
-const CACHE_KEY = 'xboard_guest_config'
+const CACHE_KEY = 'site_signin_options'
+
+function readCachedConfig(): SiteConfig | null {
+  try {
+    return JSON.parse(localStorage.getItem(CACHE_KEY) || 'null')
+  } catch {
+    return null
+  }
+}
 
 export const useConfigStore = defineStore('config', () => {
   // 1. 初始化时先读本地持久化缓存，实现 0ms 首屏秒开
-  const cached = localStorage.getItem(CACHE_KEY)
-  const config = ref<SiteConfig | null>(cached ? JSON.parse(cached) : null)
+  const config = ref<SiteConfig | null>(readCachedConfig())
   const loading = ref(false)
+  const communicationError = ref('')
+  let pendingConfig: Promise<SiteConfig | undefined> | undefined
 
   // 站点 Logo（接口没有配置时，回退到 Blade 注入的 settings.logo）
-  const defaultLogo = `${(window as any).settings?.assets_path || '.'}/reia-clash.png`
+  const defaultLogo = `${(window as any).settings?.assets_path || '.'}/app-icon-192.png`
   const siteLogo = computed(() => {
     return config.value?.logo || (window as any).settings?.logo || defaultLogo
   })
 
-  // 站点主标题（优先 Blade 注入的 title，回退为 Xboard）
+  // 优先显示站点配置的名称。
   const siteTitle = computed(() => {
-    return (window as any).settings?.title || 'Xboard'
+    return (window as any).settings?.title || '控制台'
   })
 
   // 站点描述（即接口返回的 app_description）
@@ -47,25 +57,32 @@ export const useConfigStore = defineStore('config', () => {
     return config.value?.app_url || (window as any).routerBase || '/'
   })
 
-  // 2. 调取 guest/comm/config
-  const fetchConfig = async () => {
+  function fetchConfig() {
+    if (pendingConfig) return pendingConfig
     loading.value = true
-    try {
-      const res: any = await api.get('/guest/comm/config')
-      config.value = res
-      // 写入本地持久化缓存
-      localStorage.setItem(CACHE_KEY, JSON.stringify(res))
-      return res
-    } catch (e) {
-      console.error('获取站点配置失败:', e)
-    } finally {
-      loading.value = false
-    }
+    communicationError.value = ''
+    pendingConfig = api.get(AuthOperation.GuestSettings)
+      .then((result: SiteConfig) => {
+        config.value = result
+        try { localStorage.setItem(CACHE_KEY, JSON.stringify(result)) } catch {}
+        return result
+      })
+      .catch(error => {
+        const issue = getTransportIssue(error)
+        if (issue) communicationError.value = transportMessages[issue]
+        return undefined
+      })
+      .finally(() => {
+        loading.value = false
+        pendingConfig = undefined
+      })
+    return pendingConfig
   }
 
   return {
     config,
     loading,
+    communicationError,
     siteLogo,
     siteTitle,
     siteDescription,

@@ -2,119 +2,180 @@
 
 namespace Plugin\ThemeApiAdapter\Controllers;
 
+use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
+use OpenSSLAsymmetricKey;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 class GatewayController extends Controller
 {
-    // 前后端对齐的主混淆密钥
-    private const MASTER_KEY = 'xboard_aether_m3_secure_seed';
+    private const OPERATIONS = [
+        1 => ['GET', 'guest/comm/config'],
+        2 => ['POST', 'passport/auth/login'],
+        3 => ['POST', 'passport/auth/loginWithMailLink'],
+        4 => ['GET', 'passport/auth/token2Login'],
+        5 => ['POST', 'passport/auth/register'],
+        6 => ['POST', 'passport/auth/forget'],
+        7 => ['POST', 'passport/comm/sendEmailVerify'],
+        8 => ['POST', 'passport/comm/pv'],
+        101 => ['GET', 'user/info'],
+        102 => ['GET', 'user/getSubscribe'],
+        103 => ['GET', 'user/getStat'],
+        104 => ['GET', 'user/comm/config'],
+        105 => ['GET', 'user/stat/getTrafficLog'],
+        106 => ['GET', 'user/notice/fetch'],
+        107 => ['GET', 'user/server/fetch'],
+        108 => ['GET', 'user/plan/fetch'],
+        109 => ['GET', 'user/order/fetch'],
+        110 => ['GET', 'user/order/detail'],
+        111 => ['GET', 'user/order/check'],
+        112 => ['GET', 'user/order/getPaymentMethod'],
+        113 => ['POST', 'user/order/save'],
+        114 => ['POST', 'user/order/checkout'],
+        115 => ['POST', 'user/order/cancel'],
+        116 => ['POST', 'user/coupon/check'],
+        117 => ['GET', 'user/knowledge/fetch'],
+        118 => ['GET', 'user/ticket/fetch'],
+        119 => ['POST', 'user/ticket/save'],
+        120 => ['POST', 'user/ticket/reply'],
+        121 => ['POST', 'user/ticket/close'],
+        122 => ['POST', 'user/ticket/withdraw'],
+        123 => ['GET', 'user/invite/fetch'],
+        124 => ['GET', 'user/invite/save'],
+        125 => ['GET', 'user/invite/details'],
+        126 => ['GET', 'user/getActiveSession'],
+        127 => ['POST', 'user/removeActiveSession'],
+        128 => ['POST', 'user/changePassword'],
+        129 => ['GET', 'user/resetSecurity'],
+        130 => ['POST', 'user/transfer'],
+        131 => ['GET', 'user/telegram/getBotInfo'],
+        132 => ['POST', 'user/gift-card/check'],
+        133 => ['POST', 'user/gift-card/redeem'],
+        134 => ['GET', 'user/gift-card/history'],
+        135 => ['GET', 'user/gift-card/detail'],
+    ];
 
-    /**
-     * 极速对称解密流 (RC4 算法)
-     */
-    private static function rc4(string $key, string $data): string
+    public function publicKey(): Response
     {
-        $s = range(0, 255);
-        $j = 0;
-        $keyLen = strlen($key);
-        for ($i = 0; $i < 256; $i++) {
-            $j = ($j + $s[$i] + ord($key[$i % $keyLen])) % 256;
-            [$s[$i], $s[$j]] = [$s[$j], $s[$i]];
-        }
-        $i = $j = 0;
-        $res = '';
-        $dataLen = strlen($data);
-        for ($y = 0; $y < $dataLen; $y++) {
-            $i = ($i + 1) % 256;
-            $j = ($j + $s[$i]) % 256;
-            [$s[$i], $s[$j]] = [$s[$j], $s[$i]];
-            $res .= chr(ord($data[$y]) ^ $s[($s[$i] + $s[$j]) % 256]);
-        }
-        return $res;
+        $details = openssl_pkey_get_details(TransportKey::load());
+        abort_unless($details && isset($details['key']), 503);
+        $spki = str_replace(['-----BEGIN PUBLIC KEY-----', '-----END PUBLIC KEY-----'], '', $details['key']);
+
+        return $this->mark(response()->json(['public_key' => preg_replace('/\s+/', '', $spki)]));
     }
 
-    /**
-     * 网关核心分发：将 /api/v1/e/{cipher} 解密还原并派发
-     */
     public function dispatchGateway(Request $request, string $cipher): Response
     {
-        if (strlen($cipher) < 10 || !ctype_xdigit($cipher)) {
-            abort(404);
+        $encoded = base64_decode(strtr($cipher, '-_', '+/'), true);
+        if ($encoded === false || strlen($encoded) !== TransportKey::BYTES) {
+            return $this->failure(404, '请求无效');
         }
 
+        $operation = $this->decryptOperation($encoded, TransportKey::load());
+        if ($operation === null) {
+            return $this->failure(404, '请求无效');
+        }
+        if ($operation >= 100 && !$request->headers->has('Authorization')) {
+            return $this->failure(401, '请先登录');
+        }
+
+        $query = $request->json('query', []);
+        $body = $request->json('body', []);
+        if (!is_array($query) || !is_array($body)) {
+            return $this->failure(422, '请求参数无效');
+        }
+        unset($query['_method'], $body['_method']);
+
+        [$method, $path] = self::OPERATIONS[$operation];
+        $uri = '/api/v1/' . $path;
+        if ($query) {
+            $uri .= '?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986);
+        }
+        $content = $method === 'POST' ? json_encode((object) $body, JSON_THROW_ON_ERROR) : null;
+        $headers = $request->server->all();
+        unset($headers['HTTP_CONTENT_LENGTH'], $headers['CONTENT_LENGTH'], $headers['HTTP_X_HTTP_METHOD_OVERRIDE']);
+        $headers['CONTENT_TYPE'] = 'application/json';
+        $headers['HTTP_ACCEPT'] = $request->header('Accept') ?: 'application/json';
+        if ($operation < 100) {
+            unset($headers['HTTP_AUTHORIZATION'], $headers['REDIRECT_HTTP_AUTHORIZATION']);
+        }
+        $subRequest = Request::create($uri, $method, [], $request->cookies->all(), [], $headers, $content);
+        if ($operation >= 100) {
+            $subRequest->headers->set('Authorization', $request->header('Authorization'));
+        }
+
+        $originalRequest = app('request');
+        app()->instance('request', $subRequest);
         try {
-            // 1. 提取动态盐并解密完整路径 (包含 ?id=xx / ?language=xx 等参数)
-            $salt = substr($cipher, 0, 8);
-            $rawCipher = hex2bin(substr($cipher, 8));
-            $sessionKey = $salt . '_' . self::MASTER_KEY;
-            $realPathWithQuery = self::rc4($sessionKey, $rawCipher);
-
-            if (!$realPathWithQuery || !str_contains($realPathWithQuery, '/')) {
-                abort(404);
+            $response = app('router')->dispatch($subRequest);
+        } catch (ValidationException $exception) {
+            return $this->mark(response()->json(['message' => '请检查输入', 'errors' => $exception->errors()], 422));
+        } catch (ApiException $exception) {
+            $status = (int) $exception->getCode();
+            if ($status < 400 || $status >= 500) {
+                report($exception);
+                return $this->failure(502, '服务暂不可用');
             }
-
-            // 🌟 2. 精确拆分 URI 路径与 Query 查询参数
-            $parts = explode('?', $realPathWithQuery, 2);
-            $cleanPath = trim($parts[0], '/');
-            $queryString = $parts[1] ?? '';
-
-            $extraQuery = [];
-            if (!empty($queryString)) {
-                parse_str($queryString, $extraQuery);
+            $payload = ['message' => $exception->getMessage() ?: '请求失败'];
+            if (is_array($exception->errors())) {
+                $payload['errors'] = $exception->errors();
             }
-            // 合并外部可能携带的 query 与密文内部解出来的 query
-            $allQuery = array_merge($request->query->all(), $extraQuery);
-
-            // 构造标准完整目标 URI
-            $targetUri = '/api/v1/' . $cleanPath;
-            if (!empty($allQuery)) {
-                $targetUri .= '?' . http_build_query($allQuery);
-            }
-
-            // 🌟 3. 构造子请求 (确保 GET/POST 下的 input('id') 均可无损读取)
-            $subRequest = Request::create(
-                $targetUri,
-                $request->getMethod(),
-                $request->isMethod('GET') ? $allQuery : array_merge($request->all(), $allQuery),
-                $request->cookies->all(),
-                $request->files->all(),
-                array_merge($request->server->all(), [
-                    'REQUEST_URI' => $targetUri,
-                    'QUERY_STRING' => http_build_query($allQuery)
-                ]),
-                $request->getContent()
+            return $this->mark(response()->json($payload, $status));
+        } catch (HttpExceptionInterface $exception) {
+            return $this->failure(
+                $exception->getStatusCode(),
+                match ($exception->getStatusCode()) {
+                    401, 403 => '登录已过期或无权执行此操作',
+                    429 => '请求过于频繁，请稍后重试',
+                    default => '请求失败',
+                },
+                array_intersect_key($exception->getHeaders(), array_flip(['Retry-After', 'retry-after'])),
             );
-
-            // 继承所有请求头 (Authorization, Content-Type, Accept 等)
-            $subRequest->headers->replace($request->headers->all());
-
-            // 继承用户鉴权上下文
-            if (isset($request->user)) {
-                $subRequest->user = $request->user;
-            }
-            $subRequest->setUserResolver(fn () => $request->user());
-
-            // 🌟 核心破案点：将 subRequest 绑定到 Laravel 全局服务容器的 'request' 实例！
-            // 这样无论是 TicketController 还是 KnowledgeController，注入的 $request 都能拿到真实的 ?id=xx 参数！
-            $originalRequest = app('request');
-            app()->instance('request', $subRequest);
-
-            try {
-                return app('router')->dispatch($subRequest);
-            } finally {
-                // 执行完成后干净复原
-                app()->instance('request', $originalRequest);
-            }
-
-        } catch (\Throwable $e) {
-            \Log::warning('[Gateway] 动态路径分发异常: ' . $e->getMessage(), [
-                'cipher' => $cipher,
-                'file' => $e->getFile(),
-                'line' => $e->getLine()
-            ]);
-            abort(404);
+        } catch (\Throwable $exception) {
+            report($exception);
+            return $this->failure(502, '服务暂不可用');
+        } finally {
+            app()->instance('request', $originalRequest);
         }
+
+        $status = $response->getStatusCode();
+        if ($status >= 500 || ($status >= 300 && $status < 400 && $status !== 304)) {
+            return $this->failure(502, '服务暂不可用');
+        }
+        if (in_array($status, [404, 405], true)) {
+            return $this->failure($status, '请求无效');
+        }
+        $response->headers->remove('Location');
+        $response->headers->remove('Content-Location');
+
+        return $this->mark($response);
+    }
+
+    private function decryptOperation(string $encrypted, OpenSSLAsymmetricKey $key): ?int
+    {
+        if (!openssl_private_decrypt($encrypted, $plaintext, $key, OPENSSL_PKCS1_OAEP_PADDING)) {
+            return null;
+        }
+        if (!preg_match('/\A[1-9][0-9]{0,2}\z/', $plaintext)) {
+            return null;
+        }
+        $operation = (int) $plaintext;
+
+        return isset(self::OPERATIONS[$operation]) ? $operation : null;
+    }
+
+    private function failure(int $status, string $message, array $headers = []): Response
+    {
+        return $this->mark(response()->json(['message' => $message], $status, $headers));
+    }
+
+    private function mark(Response $response): Response
+    {
+        $response->headers->set('X-Theme-Transport', '1');
+        $response->headers->set('Cache-Control', 'no-store');
+        return $response;
     }
 }

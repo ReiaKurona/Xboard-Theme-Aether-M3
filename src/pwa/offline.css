@@ -1,0 +1,38 @@
+:root {
+  color-scheme: light dark;
+  font-family: Roboto, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --offline-surface: #f8f9ff;
+  --offline-ink: #191c28;
+  --offline-tonal: #dbe2ff;
+  --offline-on-tonal: #081952;
+  --offline-action: #244dc1;
+  --offline-on-action: #fff;
+  color: var(--offline-ink);
+  background: var(--offline-surface);
+}
+
+body { margin: 0; }
+main { max-width: 44rem; margin: 0 auto; padding: clamp(2rem, 8vw, 6rem) clamp(1rem, 5vw, 4rem); }
+header { margin-bottom: 2rem; }
+h1 { margin: .25rem 0; font-size: clamp(2.8rem, 8vw, 4.5rem); letter-spacing: -.055em; line-height: 1.04; }
+h2 { margin: .25rem 0 1.25rem; font-size: clamp(1.35rem, 4vw, 2.1rem); letter-spacing: -.035em; }
+section { background: var(--offline-tonal); color: var(--offline-on-tonal); border-radius: 36px 36px 14px 36px; padding: clamp(1.3rem, 4vw, 2.5rem); }
+dl { display: flex; flex-wrap: wrap; gap: 1rem 2rem; }
+dt, .label { font-size: .875rem; opacity: .74; }
+dd { margin: .25rem 0 0; font-size: 1.125rem; font-weight: 720; }
+.actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.5rem; }
+.actions a, button { border-radius: 2rem; padding: .8rem 1.2rem; font: inherit; font-weight: 650; }
+.actions a { background: var(--offline-action); color: var(--offline-on-action); text-decoration: none; }
+button { border: 1px solid currentColor; background: transparent; cursor: pointer; }
+.actions :is(a, button):focus-visible { outline: 2px solid var(--offline-action); outline-offset: 3px; }
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --offline-surface: #12131b;
+    --offline-ink: #e7e7f2;
+    --offline-tonal: #1b3a91;
+    --offline-on-tonal: #dbe2ff;
+    --offline-action: #b5c6ff;
+    --offline-on-action: #0a266d;
+  }
+}

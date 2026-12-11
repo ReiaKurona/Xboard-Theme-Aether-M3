@@ -1,13 +1,17 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, computed, defineAsyncComponent } from 'vue'
 import { useRoute } from 'vue-router'
+import { BadgeCheck, LockKeyhole, Mail, UsersRound } from 'lucide-vue-next'
 import { api } from '../../api/client'
+import { AuthOperation } from '../../api/authOperations'
+import { setSession } from '../../utils/session'
 import { useConfigStore } from '../../stores/config'
-import CaptchaBox from '../common/CaptchaBox.vue'
 import '@material/web/textfield/outlined-text-field.js'
 import '@material/web/button/filled-button.js'
 import '@material/web/button/filled-tonal-button.js'
 import '@material/web/progress/circular-progress.js'
+
+const CaptchaBox = defineAsyncComponent({ loader: () => import('../common/CaptchaBox.vue'), suspensible: false })
 
 const route = useRoute()
 const configStore = useConfigStore()
@@ -30,7 +34,7 @@ onMounted(async () => {
 
   if (route.query.code) {
     inviteCode.value = String(route.query.code)
-    api.post('/passport/comm/pv', { invite_code: inviteCode.value }).catch(() => {})
+    api.post(AuthOperation.RecordInviteVisit, { invite_code: inviteCode.value }).catch(() => {})
   }
 })
 
@@ -54,7 +58,7 @@ const sendEmailVerify = async () => {
     return
   }
   try {
-    await api.post('/passport/comm/sendEmailVerify', {
+    await api.post(AuthOperation.SendEmailCode, {
       email: email.value,
       ...buildCaptchaParams()
     })
@@ -80,15 +84,15 @@ const handleRegister = async () => {
   loading.value = true
   errorMsg.value = ''
   try {
-    const res: any = await api.post('/passport/auth/register', {
+    const res: any = await api.post(AuthOperation.Register, {
       email: email.value,
       password: password.value,
       email_code: config.value?.is_email_verify ? emailCode.value : undefined,
       invite_code: inviteCode.value || undefined,
       ...buildCaptchaParams()
     })
-    localStorage.setItem('auth_data', res.auth_data)
-    localStorage.setItem('sub_token', res.token)
+    if (!res?.auth_data) throw new Error('暂时无法完成注册，请重试。')
+    setSession(res.auth_data, res.token, res.is_admin)
     emit('register-success')
   } catch (err: any) {
     errorMsg.value = err.message || '注册失败'
@@ -105,34 +109,33 @@ const onInviteInput = (e: Event) => { inviteCode.value = (e.target as HTMLInputE
 
 <!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
-  <form class="flex flex-col gap-4 w-full" @submit.prevent="handleRegister">
-    <div v-if="errorMsg" class="p-3.5 rounded-2xl bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300 text-sm flex items-center gap-2">
-      <span class="material-symbols-outlined text-base">error</span>
+  <form class="access-form" :aria-busy="loading" @submit.prevent="handleRegister">
+    <div v-if="errorMsg" class="access-feedback access-error" role="alert">
       {{ errorMsg }}
     </div>
 
     <!-- 邮箱输入与白名单后缀提示 -->
     <div>
-      <md-outlined-text-field label="邮箱地址" type="email" :value="email" @input="onEmailInput" class="w-full" required>
-        <span slot="leading-icon" class="material-symbols-outlined">mail</span>
+      <md-outlined-text-field label="邮箱地址" type="email" name="email" autocomplete="email" :value="email" @input="onEmailInput" class="w-full" required>
+        <Mail slot="leading-icon" :size="20" aria-hidden="true" />
       </md-outlined-text-field>
-      <div v-if="Array.isArray(config?.email_whitelist_suffix)" class="text-xs opacity-60 mt-1 px-1">
+      <div v-if="Array.isArray(config?.email_whitelist_suffix)" class="access-meta">
         仅支持后缀：{{ config?.email_whitelist_suffix.join(', ') }}
       </div>
     </div>
 
     <!-- 3.1 动态控制：只有在 is_email_verify == 1 时才渲染验证码输入框 -->
-    <div v-if="config?.is_email_verify === 1" class="flex gap-2 items-center">
-      <md-outlined-text-field label="邮箱验证码" :value="emailCode" @input="onCodeInput" class="flex-1" required>
-        <span slot="leading-icon" class="material-symbols-outlined">verified</span>
+    <div v-if="config?.is_email_verify === 1" class="access-field-row">
+      <md-outlined-text-field label="邮箱验证码" name="email_code" autocomplete="one-time-code" :value="emailCode" @input="onCodeInput" class="flex-1" required>
+        <BadgeCheck slot="leading-icon" :size="20" aria-hidden="true" />
       </md-outlined-text-field>
       <md-filled-tonal-button type="button" @click="sendEmailVerify" :disabled="countdown > 0" class="h-14">
         {{ countdown > 0 ? `${countdown}s` : '获取验证码' }}
       </md-filled-tonal-button>
     </div>
 
-    <md-outlined-text-field label="密码 (至少8位)" type="password" :value="password" @input="onPasswordInput" class="w-full" required>
-      <span slot="leading-icon" class="material-symbols-outlined">lock</span>
+    <md-outlined-text-field label="密码" supporting-text="至少 8 位" type="password" name="password" autocomplete="new-password" minlength="8" :value="password" @input="onPasswordInput" class="w-full" required>
+      <LockKeyhole slot="leading-icon" :size="20" aria-hidden="true" />
     </md-outlined-text-field>
 
     <!-- 3.1 动态控制：is_invite_force 决定是否必填 -->
@@ -143,7 +146,7 @@ const onInviteInput = (e: Event) => { inviteCode.value = (e.target as HTMLInputE
       class="w-full"
       :required="Boolean(config?.is_invite_force)"
     >
-      <span slot="leading-icon" class="material-symbols-outlined">group_add</span>
+      <UsersRound slot="leading-icon" :size="20" aria-hidden="true" />
     </md-outlined-text-field>
 
     <!-- 3.2 动态控制：开启人机验证时渲染对应厂商插件 -->
@@ -155,13 +158,13 @@ const onInviteInput = (e: Event) => { inviteCode.value = (e.target as HTMLInputE
       @reset="captchaToken = ''"
     />
 
-    <md-filled-button type="submit" class="w-full h-12 rounded-full font-medium mt-1" :disabled="loading">
+    <md-filled-button type="submit" class="access-submit" :disabled="loading">
       <md-circular-progress v-if="loading" indeterminate slot="icon" style="--md-circular-progress-size: 20px;"></md-circular-progress>
       <span v-else>立即注册</span>
     </md-filled-button>
 
     <!-- 服务条款链接 -->
-    <div v-if="config?.tos_url" class="text-center text-xs opacity-60 mt-1">
+    <div v-if="config?.tos_url" class="access-meta text-center">
       注册即代表您同意
       <a :href="config.tos_url" target="_blank" class="text-[var(--md-sys-color-primary)] underline">服务条款</a>
     </div>

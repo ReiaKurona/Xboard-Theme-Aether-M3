@@ -48,7 +48,7 @@ onUnmounted(() => {
 
 <template>
   <div
-    class="activity-card-container w-full rounded-[32px] bg-[var(--md-sys-color-surface-container)] border border-black/5 dark:border-transparent shadow-sm flex flex-col gap-4 relative transition-all duration-300"
+    class="m3-surface activity-card-container w-full rounded-[32px] bg-[var(--md-sys-color-surface-container)] border border-black/5 dark:border-transparent shadow-sm flex flex-col gap-4 relative transition-all duration-300"
     :class="[
       isFullscreen ? 'fixed inset-4 z-50 p-6 md:p-8 bg-[var(--md-sys-color-surface)] shadow-2xl' : 'p-6 md:p-8'
     ]"

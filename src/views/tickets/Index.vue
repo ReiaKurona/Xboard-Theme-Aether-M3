@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { api } from '../../api/client'
+import { Operation } from '../../api/operations'
 import { useUserStore } from '../../stores/user'
 import TicketDetailChatView from '../../components/tickets/TicketDetailChatView.vue'
 import NewTicketModal from '../../components/tickets/NewTicketModal.vue'
@@ -35,7 +36,7 @@ const handleResize = () => {
 const fetchTickets = async () => {
   loading.value = true
   try {
-    const res: any = await api.get('/user/ticket/fetch')
+    const res: any = await api.get(Operation.Tickets)
     const list = Array.isArray(res) ? res : (res.data || [])
     tickets.value = list
 
@@ -87,9 +88,9 @@ onUnmounted(() => {
 <template>
   <div class="flex flex-col gap-6 w-full overflow-hidden">
     <!-- 顶栏说明与快捷新建栏 -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-1">
+    <div class="m3-page-lead m3-page-lead--tertiary flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-1">
       <p class="text-xs md:text-sm opacity-60 leading-relaxed">
-        实时追踪客户服务请求、节点故障工单及提现加急申请。
+        提交工单并查看回复。
       </p>
 
       <div class="flex items-center gap-2.5 shrink-0">
@@ -126,7 +127,7 @@ onUnmounted(() => {
           <!-- 手机列表视图 -->
           <div v-if="!isMobileChatting" key="ticket-list" class="flex flex-col gap-4">
             <!-- 状态过滤分段器 -->
-            <div class="flex p-1 rounded-full bg-[var(--md-sys-color-surface-container)] self-start">
+            <div class="m3-segmented flex self-start">
               <button
                 v-for="f in [
                   { label: '全部', val: 'all' },
@@ -134,9 +135,10 @@ onUnmounted(() => {
                   { label: '已关闭', val: 'closed' }
                 ]"
                 :key="f.val"
+                type="button"
                 @click="selectedFilter = f.val as any"
-                class="px-3.5 py-1 rounded-full text-xs font-bold transition-all"
-                :class="selectedFilter === f.val ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] shadow-sm' : 'opacity-60'"
+                class="px-3.5 py-1 text-xs font-semibold"
+                :aria-pressed="selectedFilter === f.val"
               >
                 {{ f.label }}
               </button>
@@ -150,12 +152,12 @@ onUnmounted(() => {
               暂无匹配工单
             </div>
 
-            <div v-else class="flex flex-col gap-2.5 pb-8">
+            <div v-else class="m3-list flex flex-col pb-8">
               <div
                 v-for="t in filteredTickets"
                 :key="t.id"
                 @click="handleSelectTicket(t.id)"
-                class="p-4.5 rounded-[24px] bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] cursor-pointer transition-all active:scale-[0.98] flex items-center justify-between shadow-sm"
+                class="m3-surface p-4.5 rounded-[24px] bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] cursor-pointer transition-all active:scale-[0.98] flex items-center justify-between shadow-sm"
               >
                 <div class="flex flex-col truncate mr-2">
                   <div class="flex items-center gap-2 mb-1">
@@ -199,7 +201,7 @@ onUnmounted(() => {
         <!-- 左侧工单抽屉栏 -->
         <aside class="w-80 shrink-0 flex flex-col gap-3.5 sticky top-24">
           <!-- 状态筛选 -->
-          <div class="flex p-1 rounded-full bg-[var(--md-sys-color-surface-container)] self-start">
+          <div class="m3-segmented flex self-start">
             <button
               v-for="f in [
                 { label: '全部', val: 'all' },
@@ -207,9 +209,10 @@ onUnmounted(() => {
                 { label: '已关闭', val: 'closed' }
               ]"
               :key="f.val"
+              type="button"
               @click="selectedFilter = f.val as any"
-              class="px-3 py-1 rounded-full text-xs font-bold transition-all cursor-pointer"
-              :class="selectedFilter === f.val ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] shadow-sm' : 'opacity-60'"
+              class="px-3 py-1 text-xs font-semibold"
+              :aria-pressed="selectedFilter === f.val"
             >
               {{ f.label }}
             </button>

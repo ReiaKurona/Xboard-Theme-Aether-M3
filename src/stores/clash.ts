@@ -3,9 +3,11 @@ import { ref, computed, watch, type Ref, type WatchStopHandle } from 'vue'
 import { clashApi } from '../api/clash'
 import { reiaApi, ReiaError, type ReiaSettings, type ReiaStatus, type ReiaSystemStatus, type SubscriptionStatus } from '../api/reia'
 import { api } from '../api/client'
+import { Operation } from '../api/operations'
 import { useUserStore } from './user'
 import { fetchOutboundIpFromBrowser, parseOutboundIp, type OutboundGeoIp } from '../utils/geoip'
 import { ReiaSubscriptionSync, subscriptionAdvanced } from '../utils/reiaSubscriptionSync'
+import { AUTH_KEY } from '../utils/session'
 
 function updateSnapshot<T>(target: Ref<T>, value: T) {
   if (JSON.stringify(target.value) !== JSON.stringify(value)) target.value = value
@@ -22,8 +24,8 @@ export const useClashStore = defineStore('clash', () => {
   const subscriptionStatus = ref<SubscriptionStatus | null>(null)
   const subscriptionError = computed(() => {
     const current = subscriptionStatus.value
-    if (current?.refreshing || current?.auto_sync_paused || current?.last_success_at) return ''
-    return current?.last_error || webSubscriptionError.value
+    if (current?.refreshing || current?.auto_sync_paused) return ''
+    return current?.last_error ? '客户端暂未完成配置更新，请在配置同步中查看状态。' : webSubscriptionError.value
   })
   const endpoint = ref(reiaApi.coreBase), secret = ref('')
   const config = ref<any>(null), proxies = ref<Record<string, any>>({}), groupOrder = ref<string[]>([])
@@ -88,14 +90,16 @@ export const useClashStore = defineStore('clash', () => {
     }
   }
   const subscriptionSync = new ReiaSubscriptionSync({
-    connected: () => isConnected.value && !operationBusy.value && !subscriptionStatus.value?.auto_sync_paused, auth: () => localStorage.getItem('auth_data') || '',
+    connected: () => isConnected.value && !operationBusy.value && !subscriptionStatus.value?.auto_sync_paused,
+    auth: () => localStorage.getItem(AUTH_KEY) || '',
     loadURL: async () => {
-      const owner = localStorage.getItem('auth_data'), sub: any = await api.get('/user/getSubscribe')
-      if (owner !== localStorage.getItem('auth_data')) return ''
-      return sub?.subscribe_url || ''
+      const owner = localStorage.getItem(AUTH_KEY)
+      const plan = await api.get(Operation.ActivePlan)
+      if (owner !== localStorage.getItem(AUTH_KEY)) return ''
+      return typeof plan?.subscribe_url === 'string' ? plan.subscribe_url.trim() : ''
     },
     push: async url => {
-      await runSubscription('/api/subscription/url', { url, sync_only: true })
+      if (await runSubscription(url) === 'pending') throw new Error('配置仍在更新')
     }, error: message => { webSubscriptionError.value = message },
   })
   const refreshDetails = (force = false) => {
@@ -279,7 +283,7 @@ export const useClashStore = defineStore('clash', () => {
     stopSubscriptionWatch?.(); stopSubscriptionWatch = undefined
   }
   const runMutation = async <T,>(task: () => Promise<T>, refresh = false, refreshIp = false, reportError = true): Promise<T> => {
-    if (!isConnected.value) throw new ReiaError('ReiaClash 尚未连接', 'not_connected')
+    if (!isConnected.value) throw new ReiaError('本机客户端尚未连接', 'not_connected')
     if (operationBusy.value) throw new ReiaError('上一项客户端操作尚未完成', 'operation_in_progress')
     const session = reiaApi.agentPID
     localWrite.value = true
@@ -316,7 +320,7 @@ export const useClashStore = defineStore('clash', () => {
     }
     return result
   }, refresh, path === '/api/core/select' || path === '/api/core/type' || path === '/api/agent/upgrade' || path === '/api/agent/master')
-  const runSubscription = (path: '/api/subscription/url' | '/api/subscription/refresh', body?: unknown) => runMutation(async () => {
+  const runSubscription = (url?: string) => runMutation(async () => {
     const session = reiaApi.agentPID
     const read = async () => {
       const current = await reiaApi.agent<SubscriptionStatus>('/api/subscription/status').catch(() => null)
@@ -326,20 +330,21 @@ export const useClashStore = defineStore('clash', () => {
     }
     const baseline = await read()
     try {
-      await reiaApi.agent(path, 'POST', body)
+      const result = url === undefined
+        ? await reiaApi.agent('/api/subscription/refresh', 'POST')
+        : await reiaApi.agent('/api/subscription/url', 'POST', { url })
+      if (result?.success !== true) throw new ReiaError('客户端没有确认配置更新', 'invalid_response', true)
       await read()
-      nextDetails = 0
       return 'confirmed' as const
     } catch (error) {
       const current = await read()
       if (error instanceof ReiaError && error.uncertain) {
-        if (subscriptionAdvanced(baseline, current)) {
-          nextDetails = 0
-          return 'reconciled' as const
-        }
+        if (subscriptionAdvanced(baseline, current)) return 'reconciled' as const
         if (current?.refreshing) return 'pending' as const
       }
       throw error
+    } finally {
+      nextDetails = 0
     }
   }, false, false, false)
   const connectByUser = () => checkConnection(true)

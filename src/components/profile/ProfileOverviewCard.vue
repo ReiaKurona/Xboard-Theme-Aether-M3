@@ -21,7 +21,7 @@ const formatDate = (ts: number) => {
 
 <!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
-  <div class="p-6 md:p-8 rounded-[32px] bg-[var(--md-sys-color-surface-container)] shadow-sm flex flex-col justify-between h-full">
+  <div class="m3-surface p-6 md:p-8 rounded-[32px] bg-[var(--md-sys-color-surface-container)] shadow-sm flex flex-col justify-between h-full">
     <div>
       <div class="flex items-center gap-4 mb-6">
         <img

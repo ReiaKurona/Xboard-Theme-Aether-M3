@@ -2,6 +2,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from '../../api/client'
+import { Operation } from '../../api/operations'
 import { useUserStore } from '../../stores/user'
 import XboardNodeCard from '../../components/servers/XboardNodeCard.vue'
 import KomariMonitorCard from '../../components/servers/KomariMonitorCard.vue'
@@ -21,7 +22,7 @@ const selectedProtocol = ref<string>('all')
 const fetchServers = async () => {
   loading.value = true
   try {
-    const res: any = await api.get('/user/server/fetch')
+    const res: any = await api.get(Operation.ServerStatus)
     // 文档 1.4 说明：server/fetch 接口返回 { data: [...] }
     servers.value = Array.isArray(res) ? res : (res.data || [])
   } catch {
@@ -75,7 +76,7 @@ onMounted(() => {
 <template>
   <div class="flex flex-col gap-8 w-full">
     <!-- 顶部概括与说明 -->
-    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-1">
+    <div class="m3-page-lead flex flex-col md:flex-row md:items-center justify-between gap-4 pb-1">
       <p class="text-xs md:text-sm opacity-60 leading-relaxed">
         实时监控集群各协议出口服务器可用性、连通率及流量结算倍率。
       </p>
@@ -123,7 +124,7 @@ onMounted(() => {
         <!-- 搜索输入框 -->
         <div class="w-full sm:w-64">
           <md-outlined-text-field
-            label="搜索节点或国家标签"
+            label="搜索服务器或地区"
             :value="searchQuery"
             @input="(e: any) => searchQuery = e.target.value"
             class="w-full"
@@ -141,14 +142,14 @@ onMounted(() => {
       <!-- 文档 6.1：订阅无效或无节点时展示 -->
       <div
         v-else-if="servers.length === 0"
-        class="p-8 md:p-12 rounded-[32px] bg-[var(--md-sys-color-surface-container)] flex flex-col items-center justify-center text-center gap-3 shadow-sm"
+        class="m3-surface p-8 md:p-12 rounded-[32px] bg-[var(--md-sys-color-surface-container)] flex flex-col items-center justify-center text-center gap-3 shadow-sm"
       >
         <div class="w-16 h-16 rounded-full bg-amber-500/15 text-amber-500 flex items-center justify-center mb-1">
           <span class="material-symbols-outlined text-3xl">dns</span>
         </div>
-        <h3 class="text-xl font-black tracking-tight">暂未获取到可用节点</h3>
+        <h3 class="text-xl font-black tracking-tight">暂无可用服务器</h3>
         <p class="text-xs opacity-60 max-w-sm leading-relaxed">
-          {{ hasActiveSubscription ? '节点集群正在维护同步中，请稍后再试。' : '您当前没有生效中的有效订阅套餐，或流量额度已耗尽，请先选购订阅。' }}
+          {{ hasActiveSubscription ? '暂无服务器状态，请稍后重试。' : '您的套餐尚未生效或额度已用完，请查看套餐。' }}
         </p>
 
         <md-filled-button v-if="!hasActiveSubscription" @click="router.push('/plan')" class="mt-2">

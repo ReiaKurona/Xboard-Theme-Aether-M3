@@ -1,70 +1,106 @@
 @tailwind base;
-@tailwind components;
-@tailwind utilities;
 
 :root {
-  --md-sys-color-primary: #00639b;
+  --md-sys-color-primary: #244dc1;
   --md-sys-color-on-primary: #ffffff;
-  --md-sys-color-primary-container: #cee5ff;
-  --md-sys-color-on-primary-container: #001d33;
+  --md-sys-color-primary-container: #dbe2ff;
+  --md-sys-color-on-primary-container: #081952;
+  --md-sys-color-secondary: #48621c;
+  --md-sys-color-on-secondary: #fff;
+  --md-sys-color-secondary-container: #d9efae;
+  --md-sys-color-on-secondary-container: #1c3100;
+  --md-sys-color-tertiary: #704987;
+  --md-sys-color-on-tertiary: #fff;
+  --md-sys-color-tertiary-container: #f5daff;
+  --md-sys-color-on-tertiary-container: #2a123b;
+  --md-sys-color-error: #ba1a1a;
+  --md-sys-color-on-error: #fff;
+  --md-sys-color-error-container: #ffdad6;
+  --md-sys-color-on-error-container: #410002;
   --md-sys-color-surface: #f8f9ff;
-  --md-sys-color-on-surface: #191c20;
+  --md-sys-color-on-surface: #191c28;
+  --md-sys-color-on-surface-variant: #454857;
+  --md-sys-color-surface-dim: #d9dbea;
+  --md-sys-color-surface-bright: #fafaff;
   --md-sys-color-surface-container-lowest: #ffffff;
-  --md-sys-color-surface-container: #edeef4;
-  --md-sys-color-surface-container-high: #e7e8ee;
-  --md-sys-color-outline: #73777f;
-  --md-sys-color-outline-variant: #c3c7d0;
+  --md-sys-color-surface-container-low: #f0f2fc;
+  --md-sys-color-surface-container: #ebedf8;
+  --md-sys-color-surface-container-high: #e4e7f3;
+  --md-sys-color-surface-container-highest: #dde0ee;
+  --md-sys-color-inverse-surface: #2e303e;
+  --md-sys-color-inverse-on-surface: #f0eff9;
+  --md-sys-color-inverse-primary: #b5c6ff;
+  --md-sys-color-outline: #747787;
+  --md-sys-color-outline-variant: #c4c7d7;
+  --md-sys-color-shadow: #141625;
+  --md-sys-color-scrim: #141625;
+  --md-sys-shape-corner-small: 8px;
+  --md-sys-shape-corner-medium: 12px;
+  --md-sys-shape-corner-large: 16px;
+  --md-sys-shape-corner-extra-large: 28px;
+  --md-sys-shape-corner-extra-large-increased: 36px;
+  --md-sys-shape-corner-extra-extra-large: 48px;
+  --md-sys-shape-corner-full: 999px;
+  --md-ref-typeface-plain: Roboto, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --md-ref-typeface-brand: 'Roboto Flex', Roboto, 'Segoe UI Variable Display', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --m3-display-size: clamp(2.3rem, 4.8vw, 4.75rem);
+  --m3-headline-size: clamp(1.4rem, 2.6vw, 2.15rem);
+  --m3-title-size: clamp(1.125rem, 1.8vw, 1.4rem);
+  --m3-motion-spatial: cubic-bezier(.22, 1.28, .38, 1);
+  --m3-motion-effects: cubic-bezier(.2, 0, 0, 1);
+  --m3-flower: shape(from 50% 0%,
+    curve to 70% 9% with 59% 0% / 65% 9%, curve to 90% 14% with 77% 9% / 84% 8%,
+    curve to 95% 36% with 96% 20% / 92% 28%, curve to 100% 50% with 98% 43% / 100% 44%,
+    curve to 93% 71% with 100% 59% / 93% 63%, curve to 87% 91% with 93% 80% / 93% 86%,
+    curve to 66% 94% with 81% 97% / 72% 92%, curve to 50% 100% with 59% 97% / 57% 100%,
+    curve to 31% 93% with 41% 100% / 39% 93%, curve to 10% 87% with 23% 93% / 16% 94%,
+    curve to 7% 64% with 3% 80% / 8% 71%, curve to 0% 50% with 5% 58% / 0% 57%,
+    curve to 8% 29% with 0% 41% / 8% 35%, curve to 13% 10% with 8% 20% / 7% 15%,
+    curve to 34% 7% with 19% 4% / 27% 9%, curve to 50% 0% with 42% 4% / 44% 0%, close);
+  color-scheme: light;
 }
-
-@font-face {
-  font-family: 'Aether Material Symbols';
-  font-style: normal;
-  font-weight: 400;
-  font-display: block;
-  src: url('./assets/material-symbols-outlined.woff2') format('woff2');
-}
-
-.material-symbols-outlined {
-  font-family: 'Material Symbols Outlined', 'Aether Material Symbols';
-  font-weight: normal;
-  font-style: normal;
-  font-size: 20px;
-  line-height: 1;
-  letter-spacing: normal;
-  text-transform: none;
-  display: inline-block;
-  white-space: nowrap;
-  word-wrap: normal;
-  direction: ltr;
-  -webkit-font-smoothing: antialiased;
-}
-
-html[data-icon-font-pending] .material-symbols-outlined {
-  font-family: sans-serif;
-  visibility: hidden;
-  inline-size: 1em;
-  overflow: hidden;
-}
-
 
 html.dark {
-  --md-sys-color-primary: #96ccff;
-  --md-sys-color-on-primary: #003353;
-  --md-sys-color-primary-container: #004b76;
-  --md-sys-color-on-primary-container: #cee5ff;
-  --md-sys-color-surface: #111418;
-  --md-sys-color-on-surface: #e1e2e8;
-  --md-sys-color-surface-container-lowest: #0c0e12;
-  --md-sys-color-surface-container: #1d2024;
-  --md-sys-color-surface-container-high: #282a2f;
-  --md-sys-color-outline: #8c9199;
-  --md-sys-color-outline-variant: #43474e;
+  --md-sys-color-primary: #b5c6ff;
+  --md-sys-color-on-primary: #0a266d;
+  --md-sys-color-primary-container: #1b3a91;
+  --md-sys-color-on-primary-container: #dbe2ff;
+  --md-sys-color-secondary: #bfd58e;
+  --md-sys-color-on-secondary: #263800;
+  --md-sys-color-secondary-container: #354b12;
+  --md-sys-color-on-secondary-container: #d9efae;
+  --md-sys-color-tertiary: #e1bbed;
+  --md-sys-color-on-tertiary: #412251;
+  --md-sys-color-tertiary-container: #583464;
+  --md-sys-color-on-tertiary-container: #f5daff;
+  --md-sys-color-error: #ffb4ab;
+  --md-sys-color-on-error: #690005;
+  --md-sys-color-error-container: #93000a;
+  --md-sys-color-on-error-container: #ffdad6;
+  --md-sys-color-surface: #12131b;
+  --md-sys-color-on-surface: #e7e7f2;
+  --md-sys-color-on-surface-variant: #c4c7d7;
+  --md-sys-color-surface-dim: #12131b;
+  --md-sys-color-surface-bright: #383948;
+  --md-sys-color-surface-container-lowest: #0c0d14;
+  --md-sys-color-surface-container-low: #191a24;
+  --md-sys-color-surface-container: #1e202b;
+  --md-sys-color-surface-container-high: #292b38;
+  --md-sys-color-surface-container-highest: #343645;
+  --md-sys-color-inverse-surface: #e7e7f2;
+  --md-sys-color-inverse-on-surface: #2e303e;
+  --md-sys-color-inverse-primary: #244dc1;
+  --md-sys-color-outline: #9296a8;
+  --md-sys-color-outline-variant: #444757;
+  --md-sys-color-shadow: #000;
+  --md-sys-color-scrim: #000;
+  color-scheme: dark;
 }
 
 body {
   margin: 0;
   background-color: var(--md-sys-color-surface);
   color: var(--md-sys-color-on-surface);
-  font-family: Roboto, -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  font-family: var(--md-ref-typeface-plain);
   overflow-x: hidden;
 }

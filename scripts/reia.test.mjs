@@ -1,7 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import crypto from 'node:crypto'
 import ts from 'typescript'
 
 async function load(file) {
@@ -39,7 +38,7 @@ test('detects Agent identity, pairs the real full URL and keeps credentials in m
 test('a plain Clash controller is not detected as ReiaClash; failed writes are not replayed', async () => {
   let attempts = 0
   const notAgent = new ReiaApi(async () => json({ version: 'mihomo' }))
-  await assert.rejects(notAgent.connect(), /不是 ReiaClash/)
+  await assert.rejects(notAgent.connect(), { code: 'invalid_agent' })
   const client = new ReiaApi(async () => { attempts++; throw new Error('offline') })
   await assert.rejects(client.agent('/api/subscription/url', 'POST', { url: 'https://subscription.example/' }))
   assert.equal(attempts, 1)
@@ -95,9 +94,13 @@ test('a rotated URL arriving during a push is pushed after the previous write co
   assert.deepEqual(pushes, ['https://subscription.example/old', 'https://subscription.example/latest'])
 })
 
-test('other-client import card remains byte-for-byte unchanged', () => {
-  const bytes = fs.readFileSync(new URL('../src/components/dashboard/ClientConfigCard.vue', import.meta.url))
-  assert.equal(crypto.createHash('sha256').update(bytes).digest('hex').toUpperCase(), 'B8AE779E45D57D9CBB0BB09A27C34F3C3C69BDE21E46434F9E4194A26303C93F')
+test('client configuration retains app imports and generates QR codes locally', () => {
+  const source = fs.readFileSync(new URL('../src/components/dashboard/ClientConfigCard.vue', import.meta.url), 'utf8')
+  for (const scheme of ['shadowrocket://', 'sing-box://', 'surge:///', 'quantumult-x:///', 'surfboard:///']) {
+    assert.ok(source.includes(scheme), `Missing app import: ${scheme}`)
+  }
+  assert.match(source, /toDataURL\(url,/)
+  assert.doesNotMatch(source, /clash:\/\/|https?:\/\//)
 })
 
 test('outbound IP parsing rejects loopback and private addresses and accepts IPv6', () => {

@@ -2,6 +2,7 @@
 import { ref, computed } from 'vue'
 import { useUserStore } from '../../stores/user'
 import { api } from '../../api/client'
+import { Operation } from '../../api/operations'
 import '@material/web/textfield/outlined-text-field.js'
 import '@material/web/button/filled-button.js'
 import '@material/web/progress/circular-progress.js'
@@ -46,7 +47,7 @@ const handleTransfer = async () => {
 
   loading.value = true
   try {
-    await api.post('/user/transfer', {
+    await api.post(Operation.TransferCommission, {
       transfer_amount: amountCents
     })
     successMsg.value = `成功划转 ${userStore.currencySymbol}${amountYuan.toFixed(2)} 到账户余额！`
@@ -62,14 +63,14 @@ const handleTransfer = async () => {
 
 <!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
-  <div class="p-6 md:p-8 rounded-[32px] bg-[var(--md-sys-color-surface-container)] shadow-sm h-full flex flex-col justify-between">
+  <div class="m3-surface p-6 md:p-8 rounded-[32px] bg-[var(--md-sys-color-surface-container)] shadow-sm h-full flex flex-col justify-between">
     <div>
       <div class="flex items-center gap-2.5 mb-2">
         <span class="material-symbols-outlined text-[var(--md-sys-color-primary)] text-2xl">currency_exchange</span>
         <h3 class="text-xl font-black tracking-tight">佣金划转余额</h3>
       </div>
       <p class="text-xs opacity-60 mb-5 leading-normal">
-        将您推广邀请获得的返利佣金划转至账户主余额，可直接用于购买或续费订阅套餐。
+        将您推广邀请获得的返利佣金划转至账户主余额，可直接用于购买或续费套餐。
       </p>
 
       <!-- 双资金资产卡 -->

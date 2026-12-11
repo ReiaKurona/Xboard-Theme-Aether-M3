@@ -22,7 +22,7 @@ const hideUnavailable = ref(localStorage.getItem('clash_hide_unavailable') === '
 const cardWidth = ref(Math.max(100, Math.min(300, Number(localStorage.getItem('clash_card_min_width')) || 145)))
 const draft = ref({ sort: sort.value, hide: hideUnavailable.value, width: String(cardWidth.value) })
 const sorts = [
-  { value: 'default', label: '订阅原始顺序' }, { value: 'name_asc', label: '名称升序' }, { value: 'name_desc', label: '名称降序' },
+  { value: 'default', label: '配置原始顺序' }, { value: 'name_asc', label: '名称升序' }, { value: 'name_desc', label: '名称降序' },
   { value: 'latency_asc', label: '延迟升序' }, { value: 'latency_desc', label: '延迟降序' },
 ]
 const stats = computed(() => {
@@ -96,26 +96,26 @@ async function testNode(name: string) {
   <div class="clash-page">
     <section class="clash-surface grid gap-4">
       <header class="clash-toolbar justify-between">
-        <h2 class="clash-heading">代理节点</h2>
+        <h2 class="clash-heading">线路选择</h2>
         <md-text-button @click="showPreferences">显示设置</md-text-button>
       </header>
       <div class="clash-toolbar">
         <md-filter-chip v-for="tab in tabs" :key="tab.value" :selected="activeTab === tab.value"
           :label="`${tab.label} ${stats[tab.value]}`" @click.prevent="activeTab = tab.value"></md-filter-chip>
-        <md-outlined-text-field label="搜索代理组或节点" :value="search"
+        <md-outlined-text-field label="搜索线路或分组" :value="search"
           @input="search = ($event.currentTarget as HTMLInputElement).value"></md-outlined-text-field>
       </div>
       <p v-if="error" role="alert" class="clash-error text-sm">{{ error }}</p>
     </section>
 
     <section v-if="!displayGroups.length" class="clash-surface clash-empty">
-      {{ !client.kernelReady ? '等待内核就绪' : client.status?.settings.outbound_mode === 'direct' ? '直连模式下隐藏节点组' : '当前筛选没有匹配的代理组' }}
+      {{ !client.kernelReady ? '等待内核就绪' : client.status?.settings.outbound_mode === 'direct' ? '直连模式下隐藏线路分组' : '当前筛选没有匹配的分组' }}
     </section>
     <section v-for="{ name, group, nodes } in displayGroups" :key="name" class="clash-surface grid gap-4" data-clash-proxy-group>
       <header class="clash-toolbar justify-between">
         <div class="min-w-0">
           <h3 class="clash-heading break-words">{{ name }}</h3>
-          <p class="clash-muted mt-1 text-sm break-words">{{ group.type }} · {{ nodes.length }} 个节点<span v-if="group.now"> · 当前使用 {{ group.now }}</span></p>
+          <p class="clash-muted mt-1 text-sm break-words">{{ group.type }} · {{ nodes.length }} 条线路<span v-if="group.now"> · 当前使用 {{ group.now }}</span></p>
         </div>
         <div class="clash-toolbar">
           <md-filled-tonal-button :disabled="!!groupTesting || client.operationBusy || !client.kernelReady" @click="testGroup(name)">
@@ -142,10 +142,10 @@ async function testNode(name: string) {
     </section>
 
     <md-dialog ref="preferences">
-      <span slot="headline">节点显示设置</span>
+      <span slot="headline">线路显示设置</span>
       <div slot="content" class="grid gap-3">
-        <ClashSelect label="节点顺序" :options="sorts" v-model="draft.sort" />
-        <ClashSettingSwitch label="隐藏已测速失败的节点" :selected="draft.hide" @change="draft.hide = $event" />
+        <ClashSelect label="线路顺序" :options="sorts" v-model="draft.sort" />
+        <ClashSettingSwitch label="隐藏已测速失败的线路" :selected="draft.hide" @change="draft.hide = $event" />
         <md-outlined-text-field label="卡片最小宽度（像素）" type="number" min="100" max="300" :value="draft.width"
           @input="draft.width = ($event.currentTarget as HTMLInputElement).value"></md-outlined-text-field>
       </div>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { api } from '../../api/client'
+import { Operation } from '../../api/operations'
 import '@material/web/textfield/outlined-text-field.js'
 import '@material/web/button/filled-button.js'
 import '@material/web/progress/circular-progress.js'
@@ -31,7 +32,7 @@ const handleChangePassword = async () => {
 
   loading.value = true
   try {
-    await api.post('/user/changePassword', {
+    await api.post(Operation.ChangePassword, {
       old_password: oldPassword.value,
       new_password: newPassword.value
     })
@@ -49,7 +50,7 @@ const handleChangePassword = async () => {
 
 <!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
-  <div class="p-6 md:p-8 rounded-[32px] bg-[var(--md-sys-color-surface-container)] shadow-sm h-full flex flex-col justify-between">
+  <div class="m3-surface p-6 md:p-8 rounded-[32px] bg-[var(--md-sys-color-surface-container)] shadow-sm h-full flex flex-col justify-between">
     <div>
       <div class="flex items-center gap-2.5 mb-2">
         <span class="material-symbols-outlined text-[var(--md-sys-color-primary)] text-2xl">password</span>

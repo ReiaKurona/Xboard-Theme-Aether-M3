@@ -2,6 +2,7 @@
 import { ref, computed, watch, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from '../../api/client'
+import { Operation } from '../../api/operations'
 import { useUserStore } from '../../stores/user'
 import '@material/web/dialog/dialog.js'
 import '@material/web/button/filled-button.js'
@@ -98,7 +99,7 @@ const handleCheckCoupon = async () => {
   isCheckingCoupon.value = true
   couponError.value = ''
   try {
-    const res: any = await api.post('/user/coupon/check', {
+    const res: any = await api.post(Operation.VerifyCoupon, {
       code: couponCode.value.trim(),
       plan_id: props.plan.id,
       period: selectedPeriodKey.value
@@ -115,7 +116,7 @@ const handleCheckCoupon = async () => {
 const fetchPaymentMethods = async () => {
   isLoadingMethods.value = true
   try {
-    const res: any = await api.get('/user/order/getPaymentMethod')
+    const res: any = await api.get(Operation.PaymentMethods)
     paymentMethods.value = Array.isArray(res) ? res : (res.data || [])
     if (paymentMethods.value.length > 0) {
       selectedMethod.value = paymentMethods.value[0]
@@ -131,7 +132,7 @@ const startPolling = (no: string) => {
   stopPolling()
   pollTimer = setInterval(async () => {
     try {
-      const res: any = await api.get(`/user/order/check?trade_no=${no}`)
+      const res: any = await api.get(Operation.OrderStatus, { query: { trade_no: no } })
       const status = res.data ?? res
       if (status === 3) {
         stopPolling()
@@ -155,7 +156,7 @@ const stopPolling = () => {
 
 const checkExistingPendingOrder = async (): Promise<any | null> => {
   try {
-    const res: any = await api.get('/user/order/fetch?status=0')
+    const res: any = await api.get(Operation.Orders, { query: { status: 0 } })
     const list = Array.isArray(res) ? res : (res.data || [])
     return list.length > 0 ? list[0] : null
   } catch {
@@ -193,7 +194,7 @@ const handleCancelConflictAndProceed = async () => {
   if (!conflictingOrder.value) return
   isCancellingConflict.value = true
   try {
-    await api.post('/user/order/cancel', { trade_no: conflictingOrder.value.trade_no })
+    await api.post(Operation.CancelOrder, { trade_no: conflictingOrder.value.trade_no })
     conflictingOrder.value = null
     showPendingConflictDialog.value = false
     userStore.fetchDashboardData()
@@ -218,7 +219,7 @@ const proceedToSaveAndPay = async () => {
   isSubmitting.value = true
   errorMessage.value = ''
   try {
-    const saveRes: any = await api.post('/user/order/save', {
+    const saveRes: any = await api.post(Operation.CreateOrder, {
       plan_id: props.plan.id,
       period: selectedPeriodKey.value,
       coupon_code: couponInfo.value ? couponCode.value.trim() : undefined
@@ -226,7 +227,7 @@ const proceedToSaveAndPay = async () => {
     const no = saveRes.data || saveRes
     tradeNo.value = no
 
-    const checkoutRes: any = await api.post('/user/order/checkout', {
+    const checkoutRes: any = await api.post(Operation.PayOrder, {
       trade_no: no,
       method: selectedMethod.value?.id
     })
@@ -316,7 +317,7 @@ onUnmounted(stopPolling)
             <span class="material-symbols-outlined text-3xl">check_circle</span>
           </div>
           <h4 class="text-lg font-black">支付成功！</h4>
-          <p class="text-[11px] opacity-70">您的订阅套餐已即刻开通，快去仪表盘一键导入节点吧。</p>
+          <p class="text-[11px] opacity-70">套餐已开通，可在控制台获取配置链接。</p>
         </div>
 
         <!-- 二维码扫码支付 -->
@@ -531,7 +532,7 @@ onUnmounted(stopPolling)
           </div>
         </template>
         <template v-else-if="warningType === 'change_plan'">
-          <p class="font-bold text-red-500 dark:text-red-400">请注意，变更订阅会导致当前订阅被新订阅覆盖。</p>
+          <p class="font-bold text-red-500 dark:text-red-400">购买后，新套餐会替换当前套餐。</p>
           <p class="mt-1 opacity-70">您现有套餐的剩余时间和可用配额将被新套餐直接替代并折抵，确定要继续变更吗？</p>
         </template>
       </div>

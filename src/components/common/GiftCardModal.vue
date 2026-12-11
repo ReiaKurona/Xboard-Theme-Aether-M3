@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import { api } from '../../api/client'
+import { Operation } from '../../api/operations'
 import { useUserStore } from '../../stores/user'
 import '@material/web/button/filled-button.js'
 import '@material/web/button/filled-tonal-button.js'
@@ -44,7 +45,7 @@ const handleCheckCode = async () => {
   errorMsg.value = ''
   checkResult.value = null
   try {
-    const res: any = await api.post('/user/gift-card/check', { code: trimmed })
+    const res: any = await api.post(Operation.CheckGiftCard, { code: trimmed })
     const data = res.data ?? res
     checkResult.value = data
     if (!data.can_redeem) {
@@ -65,7 +66,7 @@ const handleRedeemCode = async () => {
   isRedeeming.value = true
   errorMsg.value = ''
   try {
-    const res: any = await api.post('/user/gift-card/redeem', { code: trimmed })
+    const res: any = await api.post(Operation.RedeemGiftCard, { code: trimmed })
     const data = res.data ?? res
     redeemSuccessInfo.value = data
     code.value = ''
@@ -83,7 +84,7 @@ const handleRedeemCode = async () => {
 const fetchHistory = async () => {
   historyLoading.value = true
   try {
-    const res: any = await api.get('/user/gift-card/history?page=1&per_page=20')
+    const res: any = await api.get(Operation.GiftCardHistory, { query: { page: 1, per_page: 20 } })
     const list = Array.isArray(res) ? res : (res.data || [])
     historyList.value = list
   } catch {
@@ -101,7 +102,7 @@ const handleViewDetail = async (item: any) => {
   }
   isDetailLoading.value = true
   try {
-    const res: any = await api.get(`/user/gift-card/detail?id=${item.id}`)
+    const res: any = await api.get(Operation.GiftCardDetail, { query: { id: item.id } })
     selectedDetail.value = res.data ?? res
   } catch {
     selectedDetail.value = item
@@ -205,7 +206,7 @@ watch(
             </div>
 
             <!-- 1. 核销输入区 -->
-            <div class="flex flex-col gap-2 p-4 rounded-[26px] bg-[var(--md-sys-color-surface-container)]">
+            <div class="m3-surface flex flex-col gap-2 p-4 rounded-[26px] bg-[var(--md-sys-color-surface-container)]">
               <div class="flex gap-2 items-center">
                 <md-outlined-text-field
                   label="输入 8~32 位礼品兑换码"

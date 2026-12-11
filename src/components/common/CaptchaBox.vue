@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, watch } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 
 const props = defineProps<{
   type?: 'turnstile' | 'recaptcha' | 'recaptcha-v3'
@@ -13,6 +13,7 @@ const emit = defineEmits<{
 
 const containerRef = ref<HTMLDivElement | null>(null)
 let widgetId: any = null
+let turnstileScript: HTMLScriptElement | null = null
 
 const renderTurnstile = () => {
   if (!window.turnstile || !containerRef.value || !props.siteKey) return
@@ -31,20 +32,28 @@ onMounted(() => {
   if (!props.siteKey) return
 
   if (props.type === 'turnstile') {
-    if (!document.getElementById('turnstile-script')) {
-      const script = document.createElement('script')
-      script.id = 'turnstile-script'
-      script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
-      script.async = true
-      script.onload = () => renderTurnstile()
-      document.head.appendChild(script)
-    } else if (window.turnstile) {
+    if (window.turnstile) {
       renderTurnstile()
+      return
     }
+    turnstileScript = document.querySelector<HTMLScriptElement>('#turnstile-script')
+    if (turnstileScript) {
+      turnstileScript.addEventListener('load', renderTurnstile, { once: true })
+      return
+    }
+    const script = document.createElement('script')
+    turnstileScript = script
+    script.id = 'turnstile-script'
+    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
+    script.async = true
+    script.addEventListener('load', renderTurnstile, { once: true })
+    script.addEventListener('error', () => script.remove(), { once: true })
+    document.head.appendChild(script)
   }
 })
 
 onUnmounted(() => {
+  turnstileScript?.removeEventListener('load', renderTurnstile)
   if (window.turnstile && widgetId !== null) {
     window.turnstile.remove(widgetId)
   }

@@ -1,0 +1,219 @@
+@config "../tailwind.auth.config.js";
+@tailwind utilities;
+
+.access-page {
+  --access-tonal: var(--md-sys-color-surface-container-high);
+  --access-accent: var(--md-sys-color-primary-container);
+  --access-primary: var(--md-sys-color-primary);
+  --access-on-primary: var(--md-sys-color-on-primary);
+  --access-form-surface: var(--md-sys-color-surface-container-low);
+  --access-ink: var(--md-sys-color-on-surface);
+  --access-muted: var(--md-sys-color-on-surface-variant);
+  --access-error-bg: var(--md-sys-color-error-container);
+  --access-error-ink: var(--md-sys-color-on-error-container);
+  display: grid;
+  align-items: start;
+  min-block-size: 100svh;
+  padding: clamp(14px, 3.2vw, 44px) clamp(16px, 5vw, 72px) 40px;
+  background: var(--md-sys-color-surface);
+  color: var(--access-ink);
+  transition: background-color .22s, color .22s;
+}
+
+.access-content {
+  width: min(100%, 1180px);
+  min-width: 0;
+  margin-inline: auto;
+}
+
+.access-header, .access-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.access-header {
+  justify-content: space-between;
+  padding: 5px 6px 5px 10px;
+  margin-block-end: clamp(24px, 7vh, 84px);
+  border-radius: var(--md-sys-shape-corner-full);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--md-sys-color-surface-bright) 66%, transparent), transparent 66%),
+    color-mix(in srgb, var(--md-sys-color-surface-container-high) 70%, transparent);
+  box-shadow: inset 0 1px 1px color-mix(in srgb, white 40%, transparent);
+  -webkit-backdrop-filter: blur(8px) saturate(150%);
+  backdrop-filter: blur(8px) saturate(150%);
+}
+
+.access-brand {
+  min-width: 0;
+  border-radius: 28px;
+  font-size: 1.05rem;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+
+.access-mark, .access-theme {
+  flex: 0 0 46px;
+  display: grid;
+  place-items: center;
+  inline-size: 46px;
+  block-size: 46px;
+  border-radius: 50%;
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--access-primary);
+}
+
+.access-mark img { border-radius: 8px; object-fit: contain; }
+.access-theme { transition: border-radius .26s cubic-bezier(.2, .85, .3, 1.2), background-color .2s; }
+.access-theme:hover { background: var(--access-accent); }
+.access-theme:active { border-radius: 15px; }
+
+.access-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1.13fr) minmax(0, .87fr);
+  gap: clamp(24px, 4vw, 64px);
+}
+
+.access-intro {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  padding: 10px 0;
+  min-inline-size: 0;
+}
+
+.access-emblem {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  inline-size: clamp(88px, 13vw, 172px);
+  aspect-ratio: 1;
+  margin-block: clamp(20px, 3.5vw, 42px) 0;
+  grid-row: 3;
+  color: var(--access-on-primary);
+}
+.access-emblem::before, .access-emblem::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: 46% 54% 48% 52%;
+  background: var(--access-primary);
+  clip-path: var(--m3-flower);
+}
+.access-emblem::after {
+  z-index: -2;
+  inset: 12% -21% -13% 11%;
+  border-radius: 46% 54% 39% 61%;
+  background: var(--md-sys-color-secondary-container);
+  clip-path: none;
+  rotate: -16deg;
+}
+
+.access-emblem svg { inline-size: 47%; block-size: 47%; }
+.access-intro h1 {
+  font: 800 clamp(3rem, 7vw, 6.6rem)/1.08 var(--md-ref-typeface-brand);
+  letter-spacing: -.03em;
+  overflow-wrap: anywhere;
+}
+.access-description { margin-block-start: 12px; font-size: clamp(1rem, 1.8vw, 1.3rem); color: var(--access-muted); line-height: 1.5; overflow-wrap: anywhere; }
+
+.access-form-pane {
+  align-self: center;
+  display: grid;
+  gap: 20px;
+  padding: clamp(20px, 3.5vw, 40px);
+  background: var(--access-form-surface);
+  border-radius: var(--md-sys-shape-corner-extra-extra-large);
+  min-width: 0;
+}
+
+.access-switch {
+  --switch-gap: 3px;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  padding: var(--switch-gap);
+  border-radius: 28px;
+  background: var(--md-sys-color-surface);
+}
+
+.access-selection {
+  position: absolute;
+  z-index: -1;
+  inset: var(--switch-gap) auto var(--switch-gap) var(--switch-gap);
+  width: calc(50% - var(--switch-gap));
+  border-radius: 24px;
+  background: var(--access-primary);
+  transition: transform .38s var(--m3-motion-spatial), border-radius .25s;
+}
+
+.access-switch[data-register='true'] .access-selection { transform: translateX(100%); }
+.access-switch:has(button:active) .access-selection { border-radius: 17px; }
+.access-switch button { min-height: 48px; border-radius: 24px; font-size: .94rem; font-weight: 650; color: var(--access-muted); }
+.access-switch button[aria-pressed='true'] { color: var(--access-on-primary); font-weight: 760; }
+.access-switch button:hover { background: color-mix(in srgb, var(--access-primary) 8%, transparent); }
+
+.access-page :is(button, a):focus-visible {
+  outline: 2px solid var(--access-primary);
+  outline-offset: 3px;
+}
+
+.access-form { display: grid; gap: 16px; min-width: 0; }
+.access-form md-outlined-text-field {
+  --md-outlined-text-field-container-shape: 24px;
+  --md-outlined-text-field-focus-outline-width: 2px;
+  --md-outlined-text-field-outline-color: var(--md-sys-color-outline);
+  --md-outlined-text-field-label-text-color: var(--access-muted);
+  --md-outlined-text-field-leading-icon-color: var(--access-muted);
+  --md-outlined-text-field-trailing-icon-color: var(--access-muted);
+  width: 100%;
+  min-width: 0;
+}
+.access-field-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px; }
+.access-field-row md-filled-tonal-button { --md-filled-tonal-button-container-height: 55px; --md-filled-tonal-button-container-shape: 18px; }
+.access-mode-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 6px; }
+.access-page md-text-button { --md-text-button-container-height: 44px; --md-text-button-leading-space: 8px; --md-text-button-trailing-space: 8px; }
+.access-meta { margin-block-start: 5px; color: var(--access-muted); font-size: .8rem; overflow-wrap: anywhere; }
+.access-visibility { display: grid; place-items: center; width: 38px; height: 40px; border-radius: 13px; color: var(--access-muted); }
+.access-visibility:hover { background: var(--access-tonal); }
+
+.access-submit {
+  --md-filled-button-container-height: 56px;
+  --md-filled-button-container-shape: 28px;
+  --md-filled-button-label-text-size: 1rem;
+  --md-filled-button-label-text-weight: 720;
+  width: 100%;
+  transition: transform .26s var(--m3-motion-spatial);
+}
+.access-submit:not([disabled]):active { --md-filled-button-container-shape: 20px; transform: scale(.982); }
+
+.access-feedback { padding: 12px 14px; border-radius: 16px; font-size: .875rem; line-height: 1.5; }
+.access-error { background: var(--access-error-bg); color: var(--access-error-ink); }
+.access-success { background: var(--access-tonal); color: var(--access-ink); }
+.access-wait { min-block-size: 180px; display: flex; align-items: center; justify-content: center; gap: 12px; color: var(--access-muted); }
+.access-form-enter-active { transition: opacity .19s ease, transform .33s cubic-bezier(.22, 1.2, .36, 1); }
+.access-form-leave-active { transition: opacity .11s ease, transform .12s ease; }
+.access-form-enter-from { opacity: 0; transform: translateY(10px); }
+.access-form-leave-to { opacity: 0; transform: translateY(-4px); }
+
+@media (max-width: 680px) {
+  .access-content { max-width: 480px; }
+  .access-header { margin-block-end: 24px; }
+  .access-card { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .access-intro { grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; align-items: center; padding: 12px 7px; }
+  .access-emblem { grid-column: 2; grid-row: 1 / span 2; inline-size: clamp(55px, 17vw, 95px); margin: 0 9px 0 0; }
+  .access-intro h1 { font-size: clamp(2.35rem, 10vw, 4.1rem); }
+  .access-description { margin-block-start: 4px; font-size: .92rem; }
+  .access-form-pane { gap: 16px; padding: clamp(14px, 4.5vw, 24px); border-radius: 32px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .access-page, .access-theme, .access-selection, .access-submit, .access-form-enter-active, .access-form-leave-active { transition: none; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .access-header { background: var(--md-sys-color-surface-container); backdrop-filter: none; }
+}

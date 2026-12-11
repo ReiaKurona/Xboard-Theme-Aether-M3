@@ -2,11 +2,14 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import http from 'node:http'
+import { generateKeyPairSync } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { spawn } from 'node:child_process'
 
 const root = fileURLToPath(new URL('../dist/assets/', import.meta.url))
 const output = fileURLToPath(new URL('../../.build/reia-theme-qa/', import.meta.url))
+const { publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
+const transportKey = publicKey.export({ type: 'spki', format: 'der' }).toString('base64')
 fs.mkdirSync(output, { recursive: true })
 
 function setup() {
@@ -33,13 +36,14 @@ function setup() {
     emit(data) { if (this.readyState === 1) this.onmessage?.({ data: JSON.stringify(data) }) }
   }
   const settings = () => ({ enabled: state.enabled, use_system_proxy: true, use_tun: false, tun_stack: state.stack, tun_device: 'ReiaClash', allow_lan: state.lan, outbound_mode: 'rule', geo_low_memory: true, update_interval_hours: 24 })
+  const browserFetch = window.fetch.bind(window)
   window.fetch = async (input, options = {}) => {
-    const url = new URL(typeof input === 'string' ? input : input.url, location.href)
+    const url = new URL(typeof input === 'string' ? input : input.url || input.href, location.href)
     state.calls.push({ url: url.href, method: options.method || 'GET', body: options.body, headers: options.headers })
     if (url.port === '25500') {
       if (!state.available) throw new TypeError('QA client offline')
       if (url.pathname === '/api/health') return json({ status: 'ok', agent_pid: 101, agent_version: 'QA', core_busy: state.coreBusy })
-      if (url.pathname === '/api/handshake') return json({ features: ['outbound_ip', 'outbound_ip_trace'], mihomo_controller: { api_base: 'http://127.0.0.1:9090', secret: 'qa-secret-only' } })
+      if (url.pathname === '/api/handshake') return json({ features: ['outbound_ip_trace', 'subscription_refresh', 'subscription_source'], mihomo_controller: { api_base: 'http://127.0.0.1:9090', secret: 'qa-secret-only' } })
       if (url.pathname === '/api/agent/outbound-ip') return json(state.enabled ? { ip: '198.51.100.9', ipv6: mobile ? '' : '2606:4700::1111', country_code: 'JP', colo: 'NRT' } : { ip: '127.0.0.1' })
       if (url.pathname === '/api/agent/master') { await sleep(125); state.enabled = JSON.parse(options.body).enable; return json({ success: true }) }
       if (url.pathname === '/api/agent/settings') {
@@ -70,6 +74,13 @@ function setup() {
         return json({ success: true })
       }
       if (url.pathname === '/api/subscription/status') return json({ has_url: true, refreshing: false, last_success_at: 1700000000, refresh_interval_hours: 12 })
+      if (url.pathname === '/api/subscription/url') {
+        const body = JSON.parse(options.body)
+        if (Object.keys(body).length !== 1 || typeof body.url !== 'string' || !body.url) {
+          return new Response(JSON.stringify({ success: false, code: 'invalid_request' }), { status: 400 })
+        }
+        return json({ success: true })
+      }
       if (url.pathname === '/api/core/proxies') return json({ proxies: { 'QA Plan': { type: 'Selector', all: ['Node A', 'Node B'], now: state.node }, 'Node A': { type: 'Direct' } }, group_order: ['QA Plan'] })
       if (url.pathname === '/api/core/select') { state.node = JSON.parse(options.body).node; return json({ success: true }) }
       if (url.pathname === '/api/core/connections') return json({ connections: [], uploadTotal: 0, downloadTotal: 0 })
@@ -85,6 +96,7 @@ function setup() {
       }
       return json({ delay: 10 })
     }
+    if (url.origin === location.origin) return browserFetch(input, options)
     return new Response('ip=192.0.2.1\nloc=US\ncolo=IAD\n')
   }
   const assert = (value, message) => { if (!value) throw new Error(message) }
@@ -102,7 +114,7 @@ function setup() {
     if (mobile) assert(innerWidth < 600 && document.documentElement.classList.contains('dark'), 'mobile dark fixture did not apply')
     await until(() => [...document.fonts].some(font => font.family.includes('Aether Material Symbols') && font.status === 'loaded'), 'bundled icon font did not load')
     assert(!document.querySelector('[data-reia-console]'), 'client console visible while Agent is absent')
-    assert(document.body.textContent.includes('快速接入节点') && document.body.textContent.includes('QA Plan'), 'original subscription/import cards missing')
+    assert(document.body.textContent.includes('客户端 App') && document.body.textContent.includes('QA Plan'), 'original subscription/import cards missing')
     assert(!state.calls.some(call => new URL(call.url).port === '9090'), 'probed an unrelated Clash core before detecting Agent')
     state.available = true
     await sleep(5500)
@@ -116,7 +128,7 @@ function setup() {
     assert(JSON.parse(pairing.body).panel_url === location.href, 'real obfuscated theme URL was not paired')
     assert(state.calls.some(call => call.url.endsWith('/api/subscription/url') && JSON.parse(call.body).url === 'https://subscription.example/qa'), 'automatic subscription push missing')
     state.kernel = true
-    await until(() => document.querySelector('[data-reia-proxy-status]').textContent.includes('代理已暂停'), 'ready state waited for slow secondary reads', 6000)
+    await until(() => document.querySelector('[data-reia-proxy-status]').textContent.includes('流量接管已暂停'), 'ready state waited for slow secondary reads', 6000)
     const app = document.querySelector('#app').__vue_app__.config.globalProperties
     state.holdStatus = true
     void app.$pinia._s.get('clash').refreshState()
@@ -128,7 +140,7 @@ function setup() {
     assert(state.calls.some(call => call.url.endsWith('/api/agent/master') && JSON.parse(call.body).enable), 'homepage switch bypassed Agent master API')
     assert(document.querySelector('[data-reia-outbound-ip]').textContent.includes('198.51.100.9'), 'outbound IP was not refreshed after starting the proxy')
     assert(document.querySelector('[data-reia-outbound-ipv6]')?.textContent.includes(location.search.includes('mobile=1') ? '未测得' : '2606:4700::1111'), 'IPv6 result was not reported separately')
-    assert(document.querySelector('[data-reia-proxy-status]').textContent.includes('代理已启用'), 'stale read overwrote the confirmed master state')
+    assert(document.querySelector('[data-reia-proxy-status]').textContent.includes('流量接管已启用'), 'stale read overwrote the confirmed master state')
     assert(!state.calls.some(call => new URL(call.url).port === '9090' && call.method !== 'GET'), 'managed setting was written directly to core')
     state.available = false
     const clash = app.$pinia._s.get('clash')
@@ -138,12 +150,12 @@ function setup() {
     await clash.checkConnection()
     await sleep(100)
     assert(!document.querySelector('[data-reia-console]'), 'disconnected client card remained visible')
-    assert(document.body.textContent.includes('快速接入节点') && document.body.textContent.includes('QA Plan'), 'disconnect removed other cards')
+    assert(document.body.textContent.includes('客户端 App') && document.body.textContent.includes('QA Plan'), 'disconnect removed other cards')
     state.available = true; state.kernel = false
     await until(() => document.querySelector('[data-reia-console]'), 'Agent with unavailable kernel was hidden', 7500)
     const router = app.$router
     router.onError(error => state.errors.push(String(error.stack || error)))
-    const manual = [...document.querySelectorAll('[data-reia-console] md-text-button')].find(el => el.textContent.includes('订阅同步'))
+    const manual = [...document.querySelectorAll('[data-reia-console] md-text-button')].find(el => el.textContent.includes('配置同步'))
     manual.click()
     for (let attempt = 0; attempt < 80 && !document.querySelector('#reia-subscription-url'); attempt++) await sleep(100)
     const input = document.querySelector('#reia-subscription-url')
@@ -159,7 +171,7 @@ function setup() {
     await router.push({ name: 'ClashSettings' })
     await until(() => document.querySelector('[data-reia-settings-state]')?.textContent.includes('内核就绪'), 'settings did not follow kernel readiness')
     const silentProxy = await until(() => {
-      const control = document.querySelector('md-switch[aria-label="开启时静默启动代理"], md-switch[data-aria-label="开启时静默启动代理"]')
+      const control = document.querySelector('md-switch[aria-label="登录时静默接管流量"], md-switch[data-aria-label="登录时静默接管流量"]')
       return control && !control.disabled && control
     }, 'silent proxy could not be selected before login startup was registered')
     const loginStart = document.querySelector('md-switch[aria-label="登录时启动客户端"], md-switch[data-aria-label="登录时启动客户端"]')
@@ -247,8 +259,11 @@ function setup() {
     await clash.checkConnection()
     await clash.checkConnection()
     await clash.checkConnection()
-    await until(() => document.querySelector('[data-client-offline]')?.hasAttribute('open'), 'offline dialog missing')
-    await until(() => router.currentRoute.value.path === '/dashboard', 'offline client page did not return home', 6500)
+    const reconnect = await until(() => document.querySelector('[data-local-client] button.client-link-primary'), 'offline client has no reconnect control')
+    assert(router.currentRoute.value.name === 'Proxies', 'offline client lost its current page')
+    state.available = true
+    reconnect.click()
+    await until(() => document.querySelector('[data-clash-proxy-group]'), 'client page did not recover after reconnect')
     assert(!state.errors.length, 'runtime error: ' + state.errors.join('; '))
     document.body.dataset.reiaTest = 'passed'
   }
@@ -260,6 +275,8 @@ function setup() {
 }
 
 const fontBytes = fs.readFileSync(new URL('../src/assets/material-symbols-outlined.woff2', import.meta.url))
+const fontLoader = fs.readFileSync(new URL('./icon-font-loader.js', import.meta.url), 'utf8')
+const dashboardCss = fs.readdirSync(path.join(root, 'css')).find(file => file.startsWith('DashboardLayout-'))
 const fontRequests = []
 const fontServer = http.createServer((request, response) => {
   fontRequests.push({ url: request.url, origin: request.headers.origin, cookie: request.headers.cookie, referer: request.headers.referer })
@@ -304,8 +321,14 @@ const requests = []
 const server = http.createServer((request, response) => {
   requests.push(request.url)
   const url = new URL(request.url, 'http://localhost')
-  if (url.pathname.startsWith('/api/')) {
+  if (url.pathname === '/fixture-icon-loader.js') {
+    response.setHeader('Content-Type', 'application/javascript')
+    return response.end(fontLoader)
+  }
+  if (url.pathname.startsWith('/-/channel/')) {
     response.setHeader('Content-Type', 'application/json')
+    response.setHeader('X-Theme-Transport', '1')
+    if (url.pathname === '/-/channel/key') return response.end(JSON.stringify({ public_key: transportKey }))
     response.end(JSON.stringify({ status: 'success', data: { name: 'QA', email: 'qa@example.test', balance: 0, commission_balance: 0,
       subscribe_url: 'https://subscription.example/qa', transfer_enable: 10737418240, u: 0, d: 0, expired_at: null, plan: { name: 'QA Plan', transfer_enable: 10 },
       currency_symbol: '¥', app_description: 'QA', app_url: '/' } }))
@@ -322,7 +345,8 @@ const server = http.createServer((request, response) => {
       const externalURL = fontBase + fontCases[fontMode]
       html = html.replace("custom_icon_url: ''", `custom_icon_url: ${JSON.stringify(externalURL)}`)
         .replace(/<script type="module"[^>]*><\/script>/g, '')
-        .replace('<head>', `<head><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'self' ${fontBase}; connect-src ${fontBase}; font-src 'self' ${fontBase}"><script>(${checkFont.toString()})(${JSON.stringify(fontMode)});</script>`)
+        .replace('<head>', `<head><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' ${fontBase}; connect-src ${fontBase}; font-src 'self' ${fontBase}"><script>(${checkFont.toString()})(${JSON.stringify(fontMode)});</script>`)
+        .replace('</head>', `<script src="/fixture-icon-loader.js"></script><link rel="stylesheet" href="/css/${dashboardCss}"></head>`)
         .replace('<div id="app"></div>', '<span class="material-symbols-outlined">dashboard</span>')
       response.end(html)
       return
@@ -417,7 +441,7 @@ async function checkFontCases() {
           stored = result.value
           if (!stored) await new Promise(resolve => setTimeout(resolve, 50))
         }
-        if (!stored) throw new Error('Browser did not store the validated WOFF2 response')
+        if (!stored) throw new Error(`Browser did not store the validated WOFF2 response (state=${state}, requests=${fontRequests.length})`)
       }
       const bundled = requests.slice(start).some(request => request.startsWith('/woff2/'))
       if (state !== 'passed' || bundled !== (mode === 'missing')) throw new Error(`Font priority check failed (${mode}, ${state}, bundled=${bundled})`)

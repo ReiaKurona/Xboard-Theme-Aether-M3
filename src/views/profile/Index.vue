@@ -18,11 +18,11 @@ onMounted(() => {
 <template>
   <div class="flex flex-col gap-8 w-full">
     <!-- 页面顶头标题区 (MD3 Display Typography) -->
-    <div class="flex flex-col gap-1">
+    <div class="m3-page-lead m3-page-lead--tertiary flex flex-col gap-1">
       <h1 class="text-3xl font-black tracking-tight text-[var(--md-sys-color-on-surface)]">
         账号与安全中心
       </h1>
-      <p class="text-sm opacity-60">
+      <p class="text-sm mt-2 text-[var(--md-sys-color-on-tertiary-container)]">
         管理您的安全凭据、登录会话、返利划转以及第三方机器人联动。
       </p>
     </div>

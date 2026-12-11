@@ -2,6 +2,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from '../../api/client'
+import { Operation } from '../../api/operations'
 import { useUserStore } from '../../stores/user'
 import '@material/web/dialog/dialog.js'
 import '@material/web/button/filled-button.js'
@@ -24,7 +25,7 @@ const isCancelling = ref(false)
 const fetchOrders = async () => {
   loading.value = true
   try {
-    const res: any = await api.get('/user/order/fetch')
+    const res: any = await api.get(Operation.Orders)
     orders.value = Array.isArray(res) ? res : (res.data || [])
   } catch {
     orders.value = []
@@ -66,7 +67,7 @@ const handleConfirmCancel = async () => {
   if (!cancelTargetTradeNo.value) return
   isCancelling.value = true
   try {
-    await api.post('/user/order/cancel', { trade_no: cancelTargetTradeNo.value })
+    await api.post(Operation.CancelOrder, { trade_no: cancelTargetTradeNo.value })
     isCancelModalOpen.value = false
     fetchOrders()
     userStore.fetchDashboardData()
@@ -89,12 +90,12 @@ onMounted(fetchOrders)
 <template>
   <div class="flex flex-col gap-6 w-full">
     <!-- 顶栏状态筛选分段器 -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-1">
+    <div class="m3-page-lead flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-1">
       <p class="text-xs md:text-sm opacity-60 leading-relaxed">
         查询您的所有历史订购清单、缴费状态与扣款记录。
       </p>
 
-      <div class="flex items-center gap-1.5 p-1 rounded-full bg-[var(--md-sys-color-surface-container)] shrink-0 self-start sm:self-auto">
+      <div class="m3-segmented flex items-center self-start sm:self-auto">
         <button
           v-for="tab in [
             { label: '全部', value: 'all' },
@@ -103,11 +104,10 @@ onMounted(fetchOrders)
             { label: '已取消', value: 2 }
           ]"
           :key="tab.label"
+          type="button"
           @click="selectedStatus = tab.value as any"
-          class="px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer"
-          :class="selectedStatus === tab.value
-            ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] shadow-sm'
-            : 'opacity-65 hover:opacity-100'"
+          class="px-3.5 py-1.5 text-xs font-semibold"
+          :aria-pressed="selectedStatus === tab.value"
         >
           {{ tab.label }}
         </button>
@@ -126,12 +126,12 @@ onMounted(fetchOrders)
     </div>
 
     <!-- 订单列表 -->
-    <div v-else class="flex flex-col gap-3.5 w-full">
+    <div v-else class="m3-list flex flex-col w-full">
       <div
         v-for="order in filteredOrders"
         :key="order.trade_no"
         @click="router.push(`/order/${order.trade_no}`)"
-        class="p-5 md:p-6 rounded-[28px] bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] cursor-pointer transition-all shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4 group"
+        class="m3-surface p-5 md:p-6 rounded-[28px] bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] cursor-pointer transition-all shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4 group"
       >
         <div class="flex items-start md:items-center gap-4">
           <div class="w-12 h-12 rounded-2xl bg-[var(--md-sys-color-surface-container-highest)] text-[var(--md-sys-color-primary)] flex items-center justify-center shrink-0">
@@ -140,7 +140,7 @@ onMounted(fetchOrders)
 
           <div class="flex flex-col">
             <div class="flex items-center gap-2.5">
-              <span class="font-extrabold text-base">{{ order.plan?.name || '套餐订阅' }}</span>
+              <span class="font-extrabold text-base">{{ order.plan?.name || '套餐' }}</span>
               <span
                 class="px-2.5 py-0.5 rounded-full text-[11px] font-bold"
                 :class="getStatusBadge(order.status).class"

@@ -1,13 +1,16 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, defineAsyncComponent } from 'vue'
+import { BadgeCheck, KeyRound, Mail } from 'lucide-vue-next'
 import { api } from '../../api/client'
+import { AuthOperation } from '../../api/authOperations'
 import { useConfigStore } from '../../stores/config'
-import CaptchaBox from '../common/CaptchaBox.vue'
 import '@material/web/textfield/outlined-text-field.js'
 import '@material/web/button/filled-button.js'
 import '@material/web/button/filled-tonal-button.js'
 import '@material/web/button/text-button.js'
 import '@material/web/progress/circular-progress.js'
+
+const CaptchaBox = defineAsyncComponent({ loader: () => import('../common/CaptchaBox.vue'), suspensible: false })
 
 const emit = defineEmits(['switch-tab'])
 const configStore = useConfigStore()
@@ -45,7 +48,7 @@ const sendEmailVerify = async () => {
   }
   try {
     // 3.5 开启人机验证时需携带参数
-    await api.post('/passport/comm/sendEmailVerify', {
+    await api.post(AuthOperation.SendEmailCode, {
       email: email.value,
       ...buildCaptchaParams()
     })
@@ -67,7 +70,7 @@ const handleReset = async () => {
   loading.value = true
   errorMsg.value = ''
   try {
-    await api.post('/passport/auth/forget', {
+    await api.post(AuthOperation.ResetPassword, {
       email: email.value,
       email_code: emailCode.value,
       password: password.value
@@ -84,27 +87,26 @@ const handleReset = async () => {
 
 <!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
-  <form class="flex flex-col gap-4 w-full" @submit.prevent="handleReset">
-    <div v-if="errorMsg" class="p-3.5 rounded-2xl bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300 text-sm flex items-center gap-2">
-      <span class="material-symbols-outlined text-base">error</span>
+  <form class="access-form" :aria-busy="loading" @submit.prevent="handleReset">
+    <div v-if="errorMsg" class="access-feedback access-error" role="alert">
       {{ errorMsg }}
     </div>
 
-    <md-outlined-text-field label="绑定邮箱" type="email" :value="email" @input="onEmailInput" required>
-      <span slot="leading-icon" class="material-symbols-outlined">mail</span>
+    <md-outlined-text-field label="绑定邮箱" type="email" name="email" autocomplete="email" :value="email" @input="onEmailInput" required>
+      <Mail slot="leading-icon" :size="20" aria-hidden="true" />
     </md-outlined-text-field>
 
-    <div class="flex gap-2 items-center">
-      <md-outlined-text-field label="验证码" :value="emailCode" @input="onCodeInput" class="flex-1" required>
-        <span slot="leading-icon" class="material-symbols-outlined">verified</span>
+    <div class="access-field-row">
+      <md-outlined-text-field label="验证码" name="email_code" autocomplete="one-time-code" :value="emailCode" @input="onCodeInput" class="flex-1" required>
+        <BadgeCheck slot="leading-icon" :size="20" aria-hidden="true" />
       </md-outlined-text-field>
       <md-filled-tonal-button type="button" @click="sendEmailVerify" :disabled="countdown > 0" class="h-14">
         {{ countdown > 0 ? `${countdown}s` : '发送验证码' }}
       </md-filled-tonal-button>
     </div>
 
-    <md-outlined-text-field label="新密码 (≥8位)" type="password" :value="password" @input="onPasswordInput" required>
-      <span slot="leading-icon" class="material-symbols-outlined">key</span>
+    <md-outlined-text-field label="新密码" supporting-text="至少 8 位" type="password" name="password" autocomplete="new-password" minlength="8" :value="password" @input="onPasswordInput" required>
+      <KeyRound slot="leading-icon" :size="20" aria-hidden="true" />
     </md-outlined-text-field>
 
     <!-- 3.2 人机验证组件 -->
@@ -116,9 +118,9 @@ const handleReset = async () => {
       @reset="captchaToken = ''"
     />
 
-    <md-filled-button type="submit" class="w-full h-12 rounded-full font-medium mt-1" :disabled="loading">
+    <md-filled-button type="submit" class="access-submit" :disabled="loading">
       <md-circular-progress v-if="loading" indeterminate slot="icon" style="--md-circular-progress-size: 20px;"></md-circular-progress>
-      <span v-else>重置并保存密码</span>
+      <span v-else>保存新密码</span>
     </md-filled-button>
 
     <div class="text-center mt-1">

@@ -149,7 +149,7 @@ const currentPeriodTotal = computed(() => {
 </script>
 
 <template>
-  <div class="p-6 md:p-7 rounded-[32px] bg-[var(--md-sys-color-surface-container)] border border-black/5 dark:border-transparent shadow-sm overflow-hidden flex flex-col justify-between h-full select-none">
+  <div class="m3-surface p-6 md:p-7 rounded-[32px] bg-[var(--md-sys-color-surface-container)] border border-black/5 dark:border-transparent shadow-sm overflow-hidden flex flex-col justify-between h-full select-none">
     
     <!-- 卡片顶栏：图例与累计总额 -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
@@ -157,7 +157,7 @@ const currentPeriodTotal = computed(() => {
         <div class="flex items-center gap-2">
           <span class="text-xs font-bold uppercase tracking-wider text-[var(--md-sys-color-primary)]">流量趋势分析</span>
         </div>
-        <h3 class="text-xl font-black mt-0.5 tracking-tight text-[var(--md-sys-color-on-surface)]">每日使用与累计走势</h3>
+        <h3 class="m3-card-title mt-0.5 text-[var(--md-sys-color-on-surface)]">每日使用与累计走势</h3>
       </div>
 
       <!-- 图例与周期累计胶囊 -->
@@ -166,7 +166,7 @@ const currentPeriodTotal = computed(() => {
           <span class="w-2.5 h-2.5 rounded-full bg-[var(--md-sys-color-primary)]"></span>下载流量
         </span>
         <span class="flex items-center gap-1.5 text-[var(--md-sys-color-on-surface)]">
-          <span class="w-2.5 h-2.5 rounded-full bg-purple-400"></span>上传流量
+          <span class="w-2.5 h-2.5 rounded-full bg-[var(--md-sys-color-tertiary)]"></span>上传流量
         </span>
         <span class="flex items-center gap-1.5 text-cyan-400 font-bold">
           <span class="w-3.5 h-0.5 border-t-2 border-dashed border-cyan-400"></span>累计走势
@@ -314,7 +314,7 @@ const currentPeriodTotal = computed(() => {
             width="12"
             :height="Math.max((item.u / maxDailyY) * drawHeight, 2)"
             rx="5"
-            fill="#c084fc"
+            fill="var(--md-sys-color-tertiary)"
             pointer-events="none"
             class="transition-all duration-300"
           />

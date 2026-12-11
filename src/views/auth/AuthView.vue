@@ -1,10 +1,14 @@
 <script setup lang="ts">
-import { ref, defineAsyncComponent, onMounted } from 'vue'
+import { computed, ref, defineAsyncComponent, onMounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
+import { KeyRound, Moon, ShieldUser, Sun, UserRound, UserRoundPlus } from 'lucide-vue-next'
 import { api } from '../../api/client'
+import { AuthOperation } from '../../api/authOperations'
+import { getTransportIssue, transportMessages } from '../../api/transportErrors'
 import { useConfigStore } from '../../stores/config'
-import GlobalFooterInjector from '../../components/common/GlobalFooterInjector.vue'
-import '@material/web/iconbutton/icon-button.js'
+import { setSession } from '../../utils/session'
+import '../../auth.css'
+import '@material/web/progress/circular-progress.js'
 
 // 异步加载三张表单卡片
 const LoginCard = defineAsyncComponent(() => import('../../components/auth/LoginCard.vue'))
@@ -15,134 +19,110 @@ const router = useRouter()
 const route = useRoute()
 const configStore = useConfigStore()
 
-const currentTab = ref<'login' | 'register' | 'forget'>('login')
-const isDark = ref(false)
+const emailVerification = typeof route.query.verify === 'string' ? route.query.verify : ''
+const isVerifyingEmail = ref(Boolean(emailVerification))
+const currentTab = ref<'login' | 'register' | 'forget'>(route.query.code ? 'register' : 'login')
+const isDark = ref(localStorage.getItem('theme') === 'dark' || (!localStorage.getItem('theme') && window.matchMedia('(prefers-color-scheme: dark)').matches))
+watch(isDark, dark => document.documentElement.classList.toggle('dark', dark), { immediate: true })
+const logoFailed = ref(false)
+watch(() => configStore.siteLogo, () => { logoFailed.value = false })
+const formTitle = computed(() => isVerifyingEmail.value ? '验证登录链接' : {
+  login: '登录账户', register: '创建账户', forget: '重置密码',
+}[currentTab.value])
+const linkError = ref('')
+const loginError = computed(() => {
+  if (linkError.value) return linkError.value
+  if (route.query.session_error === 'rejected') return '登录已过期，请重新登录。'
+  const issue = getTransportIssue(route.query.session_error)
+  return configStore.communicationError || (issue ? transportMessages[issue] : '')
+})
 
 // ⚡ 关键：页面脚本加载阶段立即发起请求，不必干等 onMounted
 configStore.fetchConfig()
 
 onMounted(async () => {
-  isDark.value = window.matchMedia('(prefers-color-scheme: dark)').matches
-  if (isDark.value) document.documentElement.classList.add('dark')
-
-  if (route.query.code) currentTab.value = 'register'
-
-  if (route.query.verify) {
+  if (emailVerification) {
     try {
-      const res: any = await api.get(`/passport/auth/token2Login?verify=${route.query.verify}`)
-      localStorage.setItem('auth_data', res.auth_data)
-      localStorage.setItem('sub_token', res.token)
-      router.push('/dashboard')
-    } catch {
-      alert('免密链接已失效，请重新登录')
+      const res: any = await api.get(AuthOperation.RedeemSignInLink, { query: { verify: emailVerification } })
+      if (!res?.auth_data) throw new Error('登录链接已失效')
+      setSession(res.auth_data, res.token, res.is_admin)
+      await onAuthSuccess()
+    } catch (error) {
+      const issue = getTransportIssue(error)
+      linkError.value = issue ? transportMessages[issue] : '此登录链接已失效，请重新登录。'
+    } finally {
+      isVerifyingEmail.value = false
     }
   }
 })
 
 const toggleTheme = () => {
   isDark.value = !isDark.value
-  document.documentElement.classList.toggle('dark', isDark.value)
+  localStorage.setItem('theme', isDark.value ? 'dark' : 'light')
 }
 
 const onAuthSuccess = () => {
-  const redirect = (route.query.redirect as string) || '/dashboard'
-  router.push(redirect)
+  const redirect = route.query.redirect
+  const isInternal = typeof redirect === 'string' && /^\/(?![\\/])/.test(redirect)
+  return router.replace(isInternal ? redirect : '/dashboard')
 }
 </script>
 
 <template>
-  <div class="min-h-screen flex flex-col justify-between items-center px-4 py-8 relative overflow-hidden transition-colors duration-300">
-    <!-- 右上角 MD3 原生切换暗黑模式按钮 -->
-    <div class="absolute top-6 right-6 z-10">
-      <md-icon-button @click="toggleTheme" class="bg-[var(--md-sys-color-surface-container)] rounded-full">
-        <span class="material-symbols-outlined">
-          {{ isDark ? 'light_mode' : 'dark_mode' }}
-        </span>
-      </md-icon-button>
-    </div>
-
-    <div class="my-auto w-full max-w-md flex flex-col items-center">
-      <!-- 🌟 核心：根据 guest/comm/config 动态渲染站点信息 -->
-      <div class="text-center mb-7 flex flex-col items-center">
-        <!-- 站点图片优先，缺省时使用 ReiaClash 图标。 -->
-        <a :href="configStore.siteUrl" class="inline-block transition-transform hover:scale-105 active:scale-95 duration-200">
-          <img
-            :src="configStore.siteLogo"
-            :alt="configStore.siteTitle"
-            class="h-16 w-auto max-w-[220px] object-contain mb-3 drop-shadow-sm"
-          />
+  <main class="access-page">
+    <div class="access-content">
+      <header class="access-header">
+        <a :href="configStore.siteUrl" class="access-brand">
+          <span class="access-mark">
+            <img v-if="!logoFailed" :src="configStore.siteLogo" alt="" width="30" height="30" @error="logoFailed = true" />
+            <UserRound v-else :size="20" aria-hidden="true" />
+          </span>
+          <span>{{ configStore.siteTitle }}</span>
         </a>
+        <button type="button" class="access-theme" :aria-label="isDark ? '切换到浅色模式' : '切换到深色模式'" @click="toggleTheme">
+          <component :is="isDark ? Sun : Moon" :size="20" aria-hidden="true" />
+        </button>
+      </header>
 
-        <!-- 站点标题 (从 settings.title 或域名读取) -->
-        <h1 class="text-3xl font-extrabold tracking-tight text-[var(--md-sys-color-on-surface)]">
-          {{ configStore.siteTitle }}
-        </h1>
-
-        <!-- 站点副标题 / 描述 (来自接口的 app_description) -->
-        <p v-if="configStore.siteDescription" class="text-sm font-medium text-[var(--md-sys-color-primary)] mt-1.5 opacity-90 tracking-wide">
-          {{ configStore.siteDescription }}
-        </p>
-      </div>
-
-      <!-- MD3 Exp 主体卡片容器 -->
-      <div class="w-full bg-[var(--md-sys-color-surface-container)] rounded-[32px] p-7 shadow-sm border border-[var(--md-sys-color-outline-variant)]/20 transition-all">
-        <!-- MD3 分段选择药丸栏 -->
-        <div v-if="currentTab !== 'forget'" class="flex p-1.5 bg-[var(--md-sys-color-surface-container-high)] rounded-full mb-6">
-          <button
-            type="button"
-            class="flex-1 py-2 text-sm font-medium rounded-full transition-all duration-300"
-            :class="currentTab === 'login' ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] shadow-sm' : 'opacity-70 hover:opacity-100'"
-            @click="currentTab = 'login'"
-          >
-            登入
-          </button>
-          <button
-            type="button"
-            class="flex-1 py-2 text-sm font-medium rounded-full transition-all duration-300"
-            :class="currentTab === 'register' ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] shadow-sm' : 'opacity-70 hover:opacity-100'"
-            @click="currentTab = 'register'"
-          >
-            注册
-          </button>
+      <section class="access-card" aria-labelledby="access-title">
+        <div class="access-intro">
+          <div class="access-emblem" aria-hidden="true">
+            <component :is="currentTab === 'forget' ? KeyRound : currentTab === 'register' ? UserRoundPlus : ShieldUser" />
+          </div>
+          <h1 id="access-title">{{ formTitle }}</h1>
+          <p v-if="configStore.siteDescription" class="access-description">{{ configStore.siteDescription }}</p>
         </div>
 
-        <!-- 异步卡片容器，搭配流式过渡 -->
-        <Transition mode="out-in" name="fade-slide">
-          <Suspense>
-            <component
-              :is="currentTab === 'login' ? LoginCard : currentTab === 'register' ? RegisterCard : ForgetCard"
-              @switch-tab="currentTab = $event"
-              @login-success="onAuthSuccess"
-              @register-success="onAuthSuccess"
-            />
-            <template #fallback>
-              <div class="py-12 flex justify-center items-center">
-                <md-circular-progress indeterminate></md-circular-progress>
-              </div>
-            </template>
-          </Suspense>
-        </Transition>
-      </div>
+        <div class="access-form-pane">
+          <div v-if="!isVerifyingEmail && currentTab !== 'forget'" class="access-switch" :data-register="currentTab === 'register'" role="group" aria-label="账户操作">
+            <span class="access-selection" aria-hidden="true"></span>
+            <button type="button" :aria-pressed="currentTab === 'login'" @click="currentTab = 'login'">登录</button>
+            <button type="button" :aria-pressed="currentTab === 'register'" @click="currentTab = 'register'">注册</button>
+          </div>
+
+          <p v-if="loginError" class="access-feedback access-error" role="alert">{{ loginError }}</p>
+
+          <div v-if="isVerifyingEmail" class="access-wait" role="status">
+            <md-circular-progress indeterminate></md-circular-progress>
+            <span>正在验证登录链接</span>
+          </div>
+          <Transition v-else mode="out-in" name="access-form">
+            <div :key="currentTab" class="min-w-0">
+              <Suspense>
+                <component
+                  :is="currentTab === 'login' ? LoginCard : currentTab === 'register' ? RegisterCard : ForgetCard"
+                  @switch-tab="currentTab = $event"
+                  @login-success="onAuthSuccess"
+                  @register-success="onAuthSuccess"
+                />
+                <template #fallback>
+                  <div class="access-wait" role="status" aria-label="正在载入表单"><md-circular-progress indeterminate></md-circular-progress></div>
+                </template>
+              </Suspense>
+            </div>
+          </Transition>
+        </div>
+      </section>
     </div>
-
-    <!-- 底部注入外挂视窗缩放引擎组件 -->
-    <GlobalFooterInjector />
-  </div>
+  </main>
 </template>
-
-<style scoped>
-.fade-slide-enter-active,
-.fade-slide-leave-active {
-  transition: all 0.25s cubic-bezier(0.2, 0, 0, 1);
-}
-
-.fade-slide-enter-from {
-  opacity: 0;
-  transform: translateY(8px) scale(0.98);
-}
-
-.fade-slide-leave-to {
-  opacity: 0;
-  transform: translateY(-8px) scale(0.98);
-}
-</style>

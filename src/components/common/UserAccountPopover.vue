@@ -4,6 +4,8 @@ import { useRouter } from 'vue-router'
 import { useUserStore } from '../../stores/user'
 import { useConfigStore } from '../../stores/config'
 import { api } from '../../api/client'
+import { Operation } from '../../api/operations'
+import { clearSession, setSession } from '../../utils/session'
 import GiftCardModal from './GiftCardModal.vue'
 import '@material/web/dialog/dialog.js'
 import '@material/web/button/filled-button.js'
@@ -124,12 +126,7 @@ const handleSwitchAccount = (targetAcc: StoredAccount) => {
     }
   }
 
-  localStorage.setItem('auth_data', targetAcc.auth_data)
-  if (targetAcc.sub_token) {
-    localStorage.setItem('sub_token', targetAcc.sub_token)
-  } else {
-    localStorage.removeItem('sub_token')
-  }
+  setSession(targetAcc.auth_data, targetAcc.sub_token)
 
   isOpen.value = false
   showAccountsList.value = false
@@ -160,8 +157,7 @@ const handleAddAccount = () => {
     }
   }
 
-  localStorage.removeItem('auth_data')
-  localStorage.removeItem('sub_token')
+  clearSession()
   userStore.userInfo = null
   userStore.subscribeInfo = null
 
@@ -198,9 +194,6 @@ const handleLogoutCurrentOnly = () => {
 // 🌟 新增功能 2B：退出并彻底清空所有账号本地记录
 const handleLogoutAll = () => {
   localStorage.removeItem('xboard_accounts')
-  localStorage.removeItem('auth_data')
-  localStorage.removeItem('sub_token')
-  localStorage.removeItem('is_admin')
   isLogoutModalOpen.value = false
   userStore.logout()
 }
@@ -209,7 +202,7 @@ const handleLogoutAll = () => {
 const handleConfirmReset = async () => {
   isResetting.value = true
   try {
-    const res: any = await api.get('/user/resetSecurity')
+    const res: any = await api.get(Operation.ResetConfigLink)
     newSubscribeUrl.value = res.data || res || ''
     isResetModalOpen.value = false
     isSuccessModalOpen.value = true
@@ -282,7 +275,7 @@ onUnmounted(() => {
         class="absolute top-14 right-0 w-[340px] p-5 rounded-[32px] bg-[var(--md-sys-color-surface-container-high)] shadow-2xl z-40 flex flex-col gap-4 backdrop-blur-2xl"
       >
         <!-- 顶栏核心信息卡 -->
-        <div class="relative flex flex-col items-center p-4 rounded-[26px] bg-[var(--md-sys-color-surface-container)]">
+        <div class="m3-surface relative flex flex-col items-center p-4 rounded-[26px] bg-[var(--md-sys-color-surface-container)]">
           <button
             @click="isOpen = false"
             class="absolute top-3 right-3 w-7 h-7 rounded-full flex items-center justify-center opacity-50 hover:opacity-100 hover:bg-[var(--md-sys-color-surface-container-high)] transition-all"
@@ -401,7 +394,7 @@ onUnmounted(() => {
           >
             <div class="flex items-center gap-2.5">
               <span class="material-symbols-outlined text-lg">sync_lock</span>
-              <span>重置订阅与密钥</span>
+              <span>重置配置链接</span>
             </div>
             <span class="material-symbols-outlined text-sm opacity-70">arrow_forward_ios</span>
           </button>
@@ -463,11 +456,11 @@ onUnmounted(() => {
     <md-dialog :open="isResetModalOpen" @closed="isResetModalOpen = false" class="md3-custom-dialog">
       <div slot="headline" class="flex items-center gap-2 text-red-500 font-black text-lg">
         <span class="material-symbols-outlined">warning</span>
-        重置订阅安全信息
+        重置配置链接
       </div>
       <div slot="content" class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface)] opacity-90 py-2">
-        执行重置后，您的 <strong class="text-red-500 dark:text-red-400 font-bold">订阅 Token 和 UUID 将被永久注销并重新生成</strong>。<br />
-        旧的订阅链接将立刻失效，您必须在所有代理客户端中重新导入。是否确认执行？
+        执行重置后，您的 <strong class="text-red-500 dark:text-red-400 font-bold">配置凭证将被替换</strong>。<br />
+        原链接将立即失效。继续后请在客户端重新导入配置。
       </div>
       <div slot="actions">
         <md-text-button @click="isResetModalOpen = false">取消</md-text-button>
@@ -486,10 +479,10 @@ onUnmounted(() => {
     <md-dialog :open="isSuccessModalOpen" @closed="isSuccessModalOpen = false" class="md3-custom-dialog">
       <div slot="headline" class="flex items-center gap-2 text-emerald-500 font-black text-lg">
         <span class="material-symbols-outlined">check_circle</span>
-        订阅重置成功
+        配置链接已重置
       </div>
       <div slot="content" class="text-sm flex flex-col gap-2 text-[var(--md-sys-color-on-surface)] py-2">
-        <p>您的新订阅链接已生效，请复制并在客户端中重新配置：</p>
+        <p>请复制新链接并在客户端重新导入。</p>
         <div class="p-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container)] text-xs font-mono break-all select-all text-[var(--md-sys-color-primary)]">
           {{ newSubscribeUrl }}
         </div>

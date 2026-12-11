@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { wasmFetch } from '../../api/transport'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { formatBytes } from '../../stores/user'
 import KomariServerDetailModal from './KomariServerDetailModal.vue'
@@ -56,7 +57,7 @@ const formatUptime = (seconds: number): string => {
 }
 
 const rpcCall = async (method: string, id: number) => {
-  const res = await fetch(resolveApiUrl('/api/rpc2'), {
+  const res = await wasmFetch(resolveApiUrl('/api/rpc2'), {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -161,7 +162,7 @@ onUnmounted(() => {
   <div v-if="isKomariEnabled" class="w-full">
     <div
       v-if="!rawKomariUrl"
-      class="p-6 md:p-7 rounded-[32px] bg-[var(--md-sys-color-surface-container)] border border-black/5 dark:border-transparent flex items-center gap-4 shadow-sm"
+      class="m3-surface p-6 md:p-7 rounded-[32px] bg-[var(--md-sys-color-surface-container)] border border-black/5 dark:border-transparent flex items-center gap-4 shadow-sm"
     >
       <div class="w-12 h-12 rounded-2xl bg-amber-500/15 text-amber-500 flex items-center justify-center shrink-0">
         <span class="material-symbols-outlined text-2xl">sensors_off</span>
@@ -176,7 +177,7 @@ onUnmounted(() => {
 
     <div
       v-else
-      class="p-6 md:p-8 rounded-[32px] bg-[var(--md-sys-color-surface-container)] border border-black/5 dark:border-transparent shadow-sm flex flex-col gap-6"
+      class="m3-surface p-6 md:p-8 rounded-[32px] bg-[var(--md-sys-color-surface-container)] border border-black/5 dark:border-transparent shadow-sm flex flex-col gap-6"
     >
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-[var(--md-sys-color-outline-variant)]/10">
         <div class="flex items-center gap-3">

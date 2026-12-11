@@ -3,7 +3,9 @@ export default {
   darkMode: 'class',
   content: [
     "./index.html",
-    "./src/**/*.{vue,js,ts,jsx,tsx}"
+    "./src/**/*.{vue,js,ts,jsx,tsx}",
+    "!./src/{components,views}/auth/**",
+    "!./src/components/common/{CaptchaBox,GlobalLoadingBar}.vue"
   ],
   theme: {
     extend: {

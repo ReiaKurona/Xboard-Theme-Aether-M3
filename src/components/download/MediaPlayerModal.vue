@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { wasmFetch, wasmSocket } from '../../api/transport'
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import Player from 'xgplayer'
 import 'xgplayer/dist/index.min.css'
@@ -316,7 +317,7 @@ const scanAndLoadCompanionZip = async () => {
       return
     }
 
-    const res = await fetch(`${props.baseUrl}/api/resources/${matchedZip.id}/download`, {
+    const res = await wasmFetch(`${props.baseUrl}/api/resources/${matchedZip.id}/download`, {
       headers: { Authorization: `Bearer ${token}` }
     })
     const rawData = await res.json()
@@ -331,7 +332,7 @@ const scanAndLoadCompanionZip = async () => {
       const decryptedParts: Uint8Array[] = []
 
       for (let i = 0; i < urls.length; i++) {
-        const cRes = await fetch(urls[i])
+        const cRes = await wasmFetch(urls[i])
         const encBuf = await cRes.arrayBuffer()
         const iv = encBuf.slice(0, 12)
         const cipher = encBuf.slice(12)
@@ -348,7 +349,7 @@ const scanAndLoadCompanionZip = async () => {
       }
       zipBuffer = combined.buffer
     } else {
-      const zipRes = await fetch(data.downloadUrl || data.downloadUrls[0])
+      const zipRes = await wasmFetch(data.downloadUrl || data.downloadUrls[0])
       zipBuffer = await zipRes.arrayBuffer()
     }
 
@@ -467,11 +468,11 @@ const stopSyncWatchdog = () => {
 // 🌟 4. 实时弹幕列表与 WebSocket 通信
 // ==========================================
 const danmakuList = ref<any[]>([])
-let wsClient: WebSocket | null = null
+let wsClient: Awaited<ReturnType<typeof wasmSocket>> | null = null
 
 const fetchDanmaku = async () => {
   try {
-    const res = await fetch(`${props.baseUrl}/api/resources/${props.resource.id}/danmaku`)
+    const res = await wasmFetch(`${props.baseUrl}/api/resources/${props.resource.id}/danmaku`)
     const data = await res.json()
     const list = data.success ? data.comments : []
     danmakuList.value = list.sort((a: any, b: any) => a.start - b.start)
@@ -483,7 +484,7 @@ const fetchDanmaku = async () => {
 
 const sendDanmakuApi = async (danmu: any) => {
   try {
-    await fetch(`${props.baseUrl}/api/resources/${props.resource.id}/danmaku`, {
+    await wasmFetch(`${props.baseUrl}/api/resources/${props.resource.id}/danmaku`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -536,9 +537,14 @@ const initPlayer = async () => {
 
     const wsProto = props.baseUrl.startsWith('https') ? 'wss' : 'ws'
     const wsHost = props.baseUrl.replace(/^https?:\/\//, '')
-    wsClient = new WebSocket(`${wsProto}://${wsHost}`)
-
-    wsClient.onmessage = (event) => {
+    const activePlayer = playerInstance
+    const connection = await wasmSocket(`${wsProto}://${wsHost}`)
+    if (playerInstance !== activePlayer) {
+      connection.close()
+      return
+    }
+    wsClient = connection
+    wsClient.socket.onmessage = (event) => {
       try {
         const parsed = JSON.parse(event.data)
         if (parsed.type === 'danmaku_receive' && parsed.resourceId === props.resource.id && playerInstance) {
@@ -573,7 +579,7 @@ const sendCustomDanmu = async () => {
   playerInstance.danmu.sendComment(newComment)
   danmakuList.value.push(newComment)
 
-  if (wsClient && wsClient.readyState === WebSocket.OPEN) {
+  if (wsClient && wsClient.socket.readyState === WebSocket.OPEN) {
     wsClient.send(JSON.stringify({
       type: 'danmaku_send',
       resourceId: props.resource.id,

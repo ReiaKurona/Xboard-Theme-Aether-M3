@@ -82,13 +82,13 @@ onUnmounted(() => request?.abort())
         <div class="clash-toolbar">
           <md-text-button v-if="item.key !== 'logs'" :disabled="!client.isConnected || client.operationBusy" @click="open(item.key)">打开目录</md-text-button>
           <md-text-button v-if="item.key === 'cache' || item.key === 'logs'" :disabled="!client.isConnected || client.operationBusy" @click="clear(item.key)">清除</md-text-button>
-          <md-text-button v-if="item.key === 'config'" :disabled="!client.isConnected || client.operationBusy" @click="confirmConfig?.show()">清除订阅</md-text-button>
+          <md-text-button v-if="item.key === 'config'" :disabled="!client.isConnected || client.operationBusy" @click="confirmConfig?.show()">清除配置链接</md-text-button>
         </div>
       </div>
       <p class="clash-muted">配置目录统计不含升级缓存。内核工作目录仅可查看和打开。</p>
       <md-dialog ref="confirmConfig">
-        <span slot="headline">确认清除订阅与缓存配置？</span>
-        <p slot="content">现有节点和规则将移除，自动订阅同步会暂停，直到你手动导入订阅。客户端偏好和节点记忆会保留。</p>
+        <span slot="headline">确认清除配置链接与缓存配置？</span>
+        <p slot="content">现有线路和规则将移除，自动配置同步会暂停，直到你手动导入订阅。客户端偏好和线路偏好会保留。</p>
         <div slot="actions">
           <md-text-button @click="confirmConfig?.close()">取消</md-text-button>
           <md-filled-tonal-button :disabled="client.operationBusy" @click="confirmConfig?.close(); clear('config')">确认清除</md-filled-tonal-button>

@@ -10,9 +10,25 @@ const userStore = useUserStore()
 const configStore = useConfigStore()
 const isQrModalOpen = ref(false)
 const copied = ref(false)
+const qrImage = ref('')
+const qrError = ref('')
 
 const subscribeUrl = computed(() => userStore.subscribeInfo?.subscribe_url || '')
-const siteTitle = computed(() => configStore.siteTitle || 'Xboard')
+const siteTitle = computed(() => configStore.siteTitle)
+
+const openQr = async () => {
+  const url = subscribeUrl.value
+  if (!url) return
+  qrImage.value = ''
+  qrError.value = ''
+  isQrModalOpen.value = true
+  try {
+    const { toDataURL } = await import('qrcode')
+    qrImage.value = await toDataURL(url, { width: 240 })
+  } catch {
+    qrError.value = '暂时无法生成二维码，可以直接复制配置链接。'
+  }
+}
 
 // 复制纯链接
 const copyUrl = async () => {
@@ -31,10 +47,6 @@ const importClient = (client: string) => {
   let targetLink = ''
 
   switch (client) {
-    // 兼容 Mihomo Party / Clash Verge Rev / FlClash / ClashMi / Clash Nyanpasu
-    case 'clash':
-      targetLink = `clash://install-config?url=${encodedUrl}&name=${title}`
-      break
     case 'shadowrocket':
       targetLink = `shadowrocket://add/sub://${btoa(url)}?title=${title}`
       break
@@ -59,12 +71,11 @@ const importClient = (client: string) => {
 
 // 客户端列表配置 (图 3 专属胶囊色系)
 const clientList = [
-  { id: 'copy', label: '复制', icon: 'content_copy', bg: 'bg-emerald-600 hover:bg-emerald-500 text-white', action: copyUrl },
-  { id: 'qr', label: '二维码', icon: 'qr_code', bg: 'bg-cyan-600 hover:bg-cyan-500 text-white', action: () => (isQrModalOpen.value = true) },
-  { id: 'clash', label: 'Mihomo / Clash', icon: 'pets', bg: 'bg-slate-700 hover:bg-slate-600 text-white', desc: '支持 FlClash / Verge / Party', action: () => importClient('clash') },
+  { id: 'copy', label: '复制配置链接', icon: 'content_copy', bg: 'bg-emerald-600 hover:bg-emerald-500 text-white', action: copyUrl },
+  { id: 'qr', label: '二维码', icon: 'qr_code', bg: 'bg-cyan-600 hover:bg-cyan-500 text-white', action: openQr },
   { id: 'shadowrocket', label: 'Shadowrocket', icon: 'rocket_launch', bg: 'bg-blue-700 hover:bg-blue-600 text-white', desc: '小火箭一键导入', action: () => importClient('shadowrocket') },
   { id: 'singbox', label: 'Sing-box', icon: 'deployed_code', bg: 'bg-amber-600 hover:bg-amber-500 text-white', desc: '通用配置一键拉取', action: () => importClient('singbox') },
-  { id: 'surge', label: 'Surge 订阅', icon: 'graphic_eq', bg: 'bg-indigo-700 hover:bg-indigo-600 text-white', action: () => importClient('surge') },
+  { id: 'surge', label: 'Surge', icon: 'graphic_eq', bg: 'bg-indigo-700 hover:bg-indigo-600 text-white', action: () => importClient('surge') },
   { id: 'quantumultx', label: 'Quantumult X', icon: 'all_inclusive', bg: 'bg-purple-800 hover:bg-purple-700 text-white', action: () => importClient('quantumultx') },
   { id: 'surfboard', label: 'Surfboard', icon: 'surfing', bg: 'bg-orange-800 hover:bg-orange-700 text-white', action: () => importClient('surfboard') }
 ]
@@ -72,15 +83,11 @@ const clientList = [
 
 <!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
-  <div class="h-full p-6 sm:p-7 rounded-[32px] bg-[var(--md-sys-color-surface-container)] shadow-sm flex flex-col justify-between select-none">
+  <div class="m3-surface h-full p-6 sm:p-7 rounded-[32px] bg-[var(--md-sys-color-surface-container)] shadow-sm flex flex-col justify-between select-none">
     <div>
-      <div class="flex items-center justify-between mb-1">
-        <span class="text-xs font-bold uppercase tracking-wider text-[var(--md-sys-color-primary)]">客户端配置</span>
-        <span class="text-[10px] opacity-40">自动写入现代代理内核</span>
-      </div>
-      <h3 class="text-xl font-extrabold mt-0.5 mb-2">快速接入节点</h3>
+      <h3 class="m3-card-title mt-0.5 mb-2">客户端 App</h3>
       <p class="text-xs opacity-60 mb-5 leading-normal">
-        点击下方对应客户端胶囊即可唤起软件并自动配置，或直接扫码跨设备导入。
+        {{ subscribeUrl ? '选择已安装的客户端导入配置，也可以复制链接或扫码。' : '套餐生效后即可获取配置链接。' }}
       </p>
 
       <!-- 🌟 对齐图 3：现代多客户端快捷胶囊阵列 -->
@@ -88,8 +95,9 @@ const clientList = [
         <button
           v-for="c in clientList"
           :key="c.id"
+          :disabled="!subscribeUrl"
           @click="c.action"
-          class="py-2.5 px-3 rounded-full text-xs font-bold transition-all active:scale-95 flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
+          class="py-2.5 px-3 rounded-full text-xs font-bold transition-all active:scale-95 flex items-center justify-center gap-1.5 shadow-sm cursor-pointer disabled:cursor-default disabled:opacity-40"
           :class="c.bg"
         >
           <span class="material-symbols-outlined text-sm shrink-0">{{ c.icon }}</span>
@@ -100,7 +108,7 @@ const clientList = [
 
     <!-- 底部状态概览 (去除白线) -->
     <div class="pt-4 border-t border-black/5 dark:border-white/5 flex justify-between items-center text-xs opacity-60">
-      <span>测速节点数：{{ userStore.subscribeInfo?.plan?.transfer_enable ? '正常连通' : '维护中' }}</span>
+      <RouterLink to="/servers" class="underline">查看服务器状态</RouterLink>
       <span>设备限制：{{ userStore.subscribeInfo?.device_limit || '不限' }} 台</span>
     </div>
 
@@ -111,15 +119,15 @@ const clientList = [
         扫码快速导入
       </div>
       <div slot="content" class="flex flex-col items-center justify-center py-3 gap-3 text-xs text-[var(--md-sys-color-on-surface)]">
-        <div class="p-4 rounded-3xl bg-white shadow-md">
+        <div v-if="qrImage" class="p-4 rounded-3xl bg-white shadow-md">
           <img
-            :src="`https://api.qrserver.com/v1/create-qr-code/?data=${encodeURIComponent(subscribeUrl)}&size=200x200`"
+            :src="qrImage"
             class="w-48 h-48 object-contain"
-            alt="订阅二维码"
+            alt="配置链接二维码"
           />
         </div>
         <p class="opacity-60 text-center max-w-xs">
-          请在手机端打开小火箭或相关代理客户端，选择“扫码添加”即可快速拉取节点。
+          {{ qrError || (qrImage ? '在客户端中选择“扫码添加”导入配置。' : '正在生成二维码…') }}
         </p>
       </div>
       <div slot="actions">

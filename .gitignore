@@ -13,6 +13,8 @@ node_modules
 dist
 dist-ssr
 *.local
+src/wasm-bindings/
+wasm/transport/target/
 
 # Editor directories and files
 .vscode/*

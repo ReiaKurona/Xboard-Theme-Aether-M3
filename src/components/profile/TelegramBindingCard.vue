@@ -2,6 +2,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useUserStore } from '../../stores/user'
 import { api } from '../../api/client'
+import { Operation } from '../../api/operations'
 import '@material/web/button/filled-button.js'
 import '@material/web/button/filled-tonal-button.js'
 
@@ -13,7 +14,7 @@ const isBound = computed(() => Boolean(userStore.userInfo?.telegram_id))
 
 const fetchBotInfo = async () => {
   try {
-    const res: any = await api.get('/user/telegram/getBotInfo')
+    const res: any = await api.get(Operation.TelegramBot)
     botUsername.value = res.username || res.data?.username || ''
   } catch (err) {
     botUsername.value = ''
@@ -43,7 +44,7 @@ onMounted(() => {
 
 <!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
-  <div class="p-6 md:p-8 rounded-[32px] bg-[var(--md-sys-color-surface-container)] shadow-sm h-full flex flex-col justify-between">
+  <div class="m3-surface p-6 md:p-8 rounded-[32px] bg-[var(--md-sys-color-surface-container)] shadow-sm h-full flex flex-col justify-between">
     <div>
       <div class="flex items-center justify-between mb-2">
         <div class="flex items-center gap-2.5">
@@ -58,7 +59,7 @@ onMounted(() => {
         </span>
       </div>
       <p class="text-xs opacity-60 mb-5 leading-normal">
-        绑定 Telegram 账号后，您可在 Telegram 群组享受验证服务，并随时向机器人发送指令查询流量与获取最新节点。
+        绑定 Telegram 账号后，您可在 Telegram 群组享受验证服务，并向机器人查询用量与配置。
       </p>
 
       <!-- 绑定状态与卡片 -->
@@ -74,7 +75,7 @@ onMounted(() => {
         </div>
         <div class="p-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container-high)]/60 text-xs flex flex-col gap-1">
           <span class="font-bold">绑定方式二（手动私聊绑定）：</span>
-          <span class="opacity-60">向 @{{ botUsername || '官方机器人' }} 发送指令：<code>/bind 您的订阅链接</code></span>
+          <span class="opacity-60">向 @{{ botUsername || '官方机器人' }} 发送指令：<code>/bind 您的配置链接</code></span>
         </div>
       </div>
     </div>
