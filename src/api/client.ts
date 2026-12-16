@@ -9,24 +9,25 @@ interface Options {
   skipSessionRedirect?: boolean
 }
 
+type Transport = Awaited<ReturnType<typeof loadTransport>>
+type SendPanelRequest = (
+  transport: Transport, server: string, auth: string, language: string, signal: AbortSignal,
+) => ReturnType<Transport['panel_request']>
+
 const base = new URL((window as Window & { routerBase?: string }).routerBase || '/', location.origin)
 
-async function request(operation: OperationId, body: Record<string, unknown> = {}, options: Options = {}) {
-  const auth = operation >= 100 ? localStorage.getItem(AUTH_KEY) : null
+export async function requestPanel(
+  send: SendPanelRequest,
+  options: Options & { authenticated: boolean; forbiddenExpiresSession?: boolean },
+) {
+  const auth = options.authenticated ? localStorage.getItem(AUTH_KEY) : null
   const language = localStorage.getItem('lang') || 'zh-CN'
   const controller = new AbortController()
   const timer = options.timeout ? window.setTimeout(() => controller.abort(), options.timeout) : undefined
 
   try {
     const transport = await loadTransport()
-    const response = await transport.panel_request(
-      base.href,
-      operation,
-      { query: options.query ?? {}, body },
-      auth ?? '',
-      language,
-      controller.signal,
-    )
+    const response = await send(transport, base.href, auth ?? '', language, controller.signal)
 
     let status: number
     let fromGateway: boolean
@@ -39,7 +40,7 @@ async function request(operation: OperationId, body: Record<string, unknown> = {
       response.free()
     }
 
-    const sessionExpired = fromGateway && (status === 401 || (status === 403 && operation === AuthOperation.Account))
+    const sessionExpired = fromGateway && (status === 401 || (status === 403 && options.forbiddenExpiresSession))
     if (sessionExpired && auth && auth === localStorage.getItem(AUTH_KEY)) {
       if (!options.skipSessionRedirect) {
         clearSession()
@@ -56,11 +57,20 @@ async function request(operation: OperationId, body: Record<string, unknown> = {
       throw Object.assign(new Error(data?.message || '请求失败'), { status })
     }
 
-    if (data?.type !== undefined) return data
-    return data?.status === 'success' ? data.data : data?.data ?? data
+    return data
   } finally {
     window.clearTimeout(timer)
   }
+}
+
+async function request(operation: OperationId, body: Record<string, unknown> = {}, options: Options = {}) {
+  const data = await requestPanel(
+    (transport, server, auth, language, signal) =>
+      transport.panel_request(server, operation, { query: options.query ?? {}, body }, auth, language, signal),
+    { ...options, authenticated: operation >= 100, forbiddenExpiresSession: operation === AuthOperation.Account },
+  )
+  if (data?.type !== undefined) return data
+  return data?.status === 'success' ? data.data : data?.data ?? data
 }
 
 export const api = {

@@ -4,6 +4,7 @@ import { useRouter, useRoute, RouterView } from 'vue-router'
 import { useUserStore } from '../stores/user'
 import { useConfigStore } from '../stores/config'
 import { useClashStore } from '../stores/clash'
+import { useRateStatusStore } from '../stores/rateStatus'
 import ClashSidebarWidget from '../components/clash/ClashSidebarWidget.vue'
 import GlobalFooterInjector from '../components/common/GlobalFooterInjector.vue'
 import UserAccountPopover from '../components/common/UserAccountPopover.vue'
@@ -18,6 +19,7 @@ const route = useRoute()
 const userStore = useUserStore()
 const configStore = useConfigStore()
 const client = useClashStore()
+const rateStore = useRateStatusStore()
 
 const getInitialTheme = (): boolean => {
   if (typeof window === 'undefined') return false
@@ -65,6 +67,7 @@ onMounted(async () => {
 onUnmounted(() => {
   window.removeEventListener('resize', handleResize)
   client.stop()
+  rateStore.reset()
 })
 
 const navItems = computed(() => [

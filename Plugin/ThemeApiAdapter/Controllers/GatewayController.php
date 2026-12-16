@@ -12,6 +12,8 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 class GatewayController extends Controller
 {
+    private const RATE_STATUS = 136;
+
     private const OPERATIONS = [
         1 => ['GET', 'guest/comm/config'],
         2 => ['POST', 'passport/auth/login'],
@@ -56,6 +58,7 @@ class GatewayController extends Controller
         133 => ['POST', 'user/gift-card/redeem'],
         134 => ['GET', 'user/gift-card/history'],
         135 => ['GET', 'user/gift-card/detail'],
+        self::RATE_STATUS => ['GET', 'adaptive-user-rate/status'],
     ];
 
     public function publicKey(): Response
@@ -85,6 +88,9 @@ class GatewayController extends Controller
         $query = $request->json('query', []);
         $body = $request->json('body', []);
         if (!is_array($query) || !is_array($body)) {
+            return $this->failure(422, '请求参数无效');
+        }
+        if ($operation === self::RATE_STATUS && ($query || $body)) {
             return $this->failure(422, '请求参数无效');
         }
         unset($query['_method'], $body['_method']);

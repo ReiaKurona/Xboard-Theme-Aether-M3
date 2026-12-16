@@ -1,0 +1,50 @@
+{
+  "name": "动态用户限速",
+  "code": "adaptive_user_rate",
+  "version": "1.4.0",
+  "description": "按伺服器與帳號計算網路突發積分，依持續占用分檔限速並逐檔恢復。",
+  "author": "Reia",
+  "require": {"xboard": ">=1.0.0"},
+  "config": {
+    "rate_enabled": {
+      "type": "boolean",
+      "default": true,
+      "label": "啟用動態用戶限速",
+      "description": "開啟後管控所有已啟用的出口節點。關閉後解除本插件的限速，保留原有套餐限額。"
+    },
+    "scope_selector": {
+      "type": "select",
+      "default": "keep",
+      "label": "使用者作用域",
+      "description": "選擇要加入或移除的權限組或套餐，再儲存。所選項目會累積，符合任一項就生效。"
+    },
+    "default_node_mbps": {"type":"number","default":180,"label":"節點預設額定速率（Mbps）"},
+    "node_rate_overrides": {
+      "type": "string",
+      "default": "",
+      "label": "個別節點額定速率（選填）",
+      "placeholder": "例如 12:180, 13:150",
+      "description": "只在某個節點需要特殊速率時填寫。格式為節點 ID:速率（Mbps）。"
+    },
+    "sustainable_percent": {
+      "type": "percentage",
+      "default": 4,
+      "label": "可持續使用比例",
+      "description": "低於或等於此比例時不扣積分（1–50%）。基準為套餐限速與伺服器額定值中較低者，沒有套餐限速時使用伺服器額定值。"
+    },
+    "daily_recharge_points": {
+      "type": "number",
+      "default": 100,
+      "label": "每日回充速率（積分）",
+      "description": "按上報時間等比例回充（1–1000）。限速期間持續用到當前生效上限的 90% 時暫停回充。"
+    },
+    "first_after_seconds": {"type":"number","default":600,"label":"第一檔生效（等效滿載秒數）","description":"短時滿速每秒計 1/6 秒，持續滿速每秒計 4/6 秒。"},
+    "first_limit_percent": {"type":"percentage","default":80,"label":"第一檔限速（佔節點額定速率）"},
+    "second_after_seconds": {"type":"number","default":1200,"label":"第二檔生效（累計等效滿載秒數）"},
+    "second_limit_percent": {"type":"percentage","default":50,"label":"第二檔限速（佔節點額定速率）"},
+    "floor_after_seconds": {"type":"number","default":1800,"label":"最低檔生效（累計等效滿載秒數）"},
+    "floor_limit_mbps": {"type":"number","default":50,"label":"最低檔限速（Mbps）"},
+    "recovery_hysteresis_points": {"type":"number","default":3,"label":"恢復檔位所需額外積分"},
+    "discount_step_mbps": {"type":"number","default":1,"label":"折減步長（Mbps）"}
+  }
+}

@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore, formatBytes } from '../../stores/user'
+import { formatRate, formatRateNumber, useRateStatusStore } from '../../stores/rateStatus'
 import '@material/web/button/filled-button.js'
 import '@material/web/button/filled-tonal-button.js'
 
 const router = useRouter()
 const userStore = useUserStore()
+const rateStore = useRateStatusStore()
 const copied = ref(false)
 
 const isLoading = computed(() => userStore.loading && !userStore.subscribeInfo)
@@ -30,6 +32,8 @@ const copySubscribeUrl = async () => {
   copied.value = true
   setTimeout(() => { copied.value = false }, 2000)
 }
+
+onMounted(() => rateStore.refresh())
 
 </script>
 
@@ -83,6 +87,26 @@ const copySubscribeUrl = async () => {
           </div>
         </div>
 
+        <RouterLink
+          v-if="rateStore.representative"
+          :to="{ name: 'Servers' }"
+          class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-[18px] bg-[var(--md-sys-color-surface-container-high)] px-3.5 py-2.5 text-xs sm:text-sm"
+        >
+          <span class="flex items-center gap-1.5 font-semibold">
+            <span class="material-symbols-outlined text-base text-[var(--md-sys-color-primary)]" aria-hidden="true">speed</span>
+            网络突发积分 {{ formatRateNumber(rateStore.representative.credit) }} / {{ rateStore.representative.credit_max }}
+          </span>
+          <span class="flex items-center gap-1.5 font-medium text-[var(--md-sys-color-on-surface-variant)]">
+            <template v-if="rateStore.representative.tier">
+              第 {{ rateStore.representative.tier }} 档 · {{ formatRate(rateStore.representative.limit_mbps) }}
+            </template>
+            <template v-else-if="rateStore.representative.limit_mbps !== null">
+              套餐限速 {{ formatRate(rateStore.representative.limit_mbps) }}
+            </template>
+            <template v-else>未触发限速</template>
+            <span class="material-symbols-outlined text-base" aria-hidden="true">chevron_right</span>
+          </span>
+        </RouterLink>
       </div>
 
       <!-- 底部操作按钮 -->

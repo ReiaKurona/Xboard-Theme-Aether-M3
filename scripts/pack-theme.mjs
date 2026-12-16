@@ -89,4 +89,6 @@ function packZip(cwd, name, files, exclude) {
 }
 
 packZip(distDir, 'MD3-Theme.zip', ['assets', 'dashboard.blade.php', 'config.json'], 'assets/index.html')
-packZip(path.join(rootDir, 'Plugin'), 'ThemeApiAdapter.zip', ['ThemeApiAdapter'])
+const pluginsDir = path.join(rootDir, 'Plugin')
+packZip(pluginsDir, 'ThemeApiAdapter.zip', ['ThemeApiAdapter'])
+packZip(pluginsDir, 'AdaptiveUserRate.zip', ['AdaptiveUserRate'])

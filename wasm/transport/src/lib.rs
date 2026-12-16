@@ -11,6 +11,7 @@ use web_sys::{
 };
 
 const ROUTING_ALGORITHM: &str = "RSA-OAEP";
+const RATE_STATUS_OPERATION: u32 = 136;
 
 thread_local! {
     static ROUTING_GATEWAY: RefCell<Option<(String, String, CryptoKey)>> = const { RefCell::new(None) };
@@ -66,6 +67,27 @@ impl PanelResponse {
     pub fn from_gateway(&self) -> bool {
         self.from_gateway
     }
+}
+
+#[wasm_bindgen]
+pub async fn rate_status(
+    base: &str,
+    authorization: &str,
+    language: &str,
+    signal: Option<AbortSignal>,
+) -> Result<PanelResponse, JsValue> {
+    if authorization.trim().is_empty() {
+        return Err(js_sys::Error::new("登录后才能查询限速积分").into());
+    }
+    panel_request(
+        base,
+        RATE_STATUS_OPERATION,
+        Object::new().into(),
+        authorization,
+        language,
+        signal,
+    )
+    .await
 }
 
 #[wasm_bindgen]

@@ -8,6 +8,8 @@
 
 1.9.0 配合 Theme API Adapter 1.2.0 优先使用 `/-/channel`。旧插件仍可用原入口完成公钥握手。已经提交的操作不会切换入口重发。登录后可在 [本机客户端](docs/reia-integration.md) 中管理线路、安装配置或查看实时状态。
 
+1.11.0 在「我的套餐」展示网络突发积分和限速摘要，也可在「服务器状态」逐台查询。此功能需要 Theme API Adapter 1.3.0 和 AdaptiveUserRate 1.4.0。
+
 > 基于 **Google Material Design 3** 设计语言打造的次世代网络管理面板开源主题。
 > 搭载全新 **MessagePack** 二进制化json传输加速引擎，并内嵌 E2EE 零知识资源管理中心接口与 Komari 探针无特权安全遥测系统。
 
@@ -113,7 +115,8 @@
 
 ```text
 ├── Plugin/
-│   └── ThemeApiAdapter/     # [后端插件] Xboard 主题通信网关
+│   ├── ThemeApiAdapter/     # [后端插件] Xboard 主题通信网关
+│   └── AdaptiveUserRate/    # [可选插件] 动态限速与积分查询
 ├── src/                     # [前端源码] Vue 3.5 + TypeScript + Vite 主题工程
 ├── wasm/
 │   └── transport/           # [通信源码] Rust WASM
@@ -130,13 +133,13 @@
 
 ##  部署与安装指南
 
-整个项目分为 **后端加速插件** 与 **前端主题包** 两个独立部分，完全解耦：
+部署时先安装 **后端通信插件**，再安装 **前端主题包**。需要动态限速查询时同时安装 **AdaptiveUserRate**。
 
-### 第一步 安装 ThemeApiAdapter 1.1.1
+### 第一步 安装 ThemeApiAdapter 1.3.0
 
-主题 1.7.1 需要同时升级后端插件。启用 PHP OpenSSL 扩展，并保证 Xboard 可写 `storage/app/theme-api-adapter/`。首次请求会在这个非公开目录生成网关私钥。多实例部署需要共享这个目录。通过 HTTPS 提供面板，并让请求转发规则允许 `GET /api/v1/t/key` 和 `POST /api/v1/t/{cipher}`。静态服务器可把 `.wasm` 配置为 `application/wasm`，以启用流式编译。
+启用 PHP OpenSSL 扩展，并保证 Xboard 可写 `storage/app/theme-api-adapter/`。首次请求会在这个非公开目录生成网关私钥。多实例部署需要共享这个目录。通过 HTTPS 提供面板，并让请求转发规则允许 `GET /-/channel/key` 和 `POST /-/channel/{cipher}`。静态服务器可把 `.wasm` 配置为 `application/wasm`，以启用流式编译。
 
-1. 进入 Releases 页面下载 `ThemeApiAdapter.zip`或者下载仓库的 **/Plugin** 目录里面的所有内容（不含Plugin文件夹本身）自行压缩为zip；
+1. 进入 Releases 页面下载 `ThemeApiAdapter.zip`，或在仓库根目录运行 `npm run pack`，使用生成的 `Plugin/ThemeApiAdapter.zip`；
 2. 登录 Xboard 管理后台 -> **插件管理** -> 点击 **上传插件**，上传 ZIP 文件；
 3. 点击 **启用** 插件；
 4. **重启后端服务**（由于 Xboard 基于 Swoole/Octane 常驻内存，必须重载进程）：
@@ -148,6 +151,8 @@
    ```
 
 网关仅分发主题需要的操作。Xboard 原有公开接口的访问规则由服务器配置管理。下载中心、Komari 和音乐服务使用各自的公开地址。
+
+需要显示限速与积分时，在同一面板上传并启用 `AdaptiveUserRate.zip`。查询沿用 AdaptiveUserRate 对当前账号的鉴权和频率限制，数据随服务器正常上报周期更新。[AdaptiveUserRate 配置说明](Plugin/AdaptiveUserRate/README.md)
 
 ### 第二步：安装前端主题 `MD3-Theme`
 
@@ -265,12 +270,13 @@ npm run dev
 npm run pack
 ```
 
-`npm run pack` 会依次编译 Rust WASM、生成前端绑定、运行 Vue 类型检查、构建前端并生成以下两个 ZIP。`npm run build:theme` 也会执行同一流程。
+`npm run pack` 会依次编译 Rust WASM、生成前端绑定、运行 Vue 类型检查、构建前端并生成以下 ZIP。`npm run build:theme` 也会执行同一流程。
 
 | 产物 | 内容与用途 |
 | --- | --- |
 | `MD3-Theme.zip` | 包含 `dashboard.blade.php`、`config.json` 和 `assets/`（含 WASM）。上传到 Xboard 的主题管理。 |
 | `Plugin/ThemeApiAdapter.zip` | 包含后端通信网关。上传到 Xboard 的插件管理。 |
+| `Plugin/AdaptiveUserRate.zip` | 可选的动态限速和积分插件。上传到 Xboard 的插件管理。 |
 
 只需要构建产物时可运行 `npm run build`，输出在 `dist/assets/`。只需要重编译通信库时可运行 `npm run build:wasm`。
 

@@ -10,7 +10,7 @@ function checkAuthSplit(): Plugin {
   }
 
   const authSource = /^(?:index\.html|src\/(?:main\.ts|App\.vue|router\/index\.ts|auth\.css|(?:views|components)\/auth\/|components\/common\/(?:CaptchaBox|GlobalLoadingBar)\.vue))/
-  const privateSource = /^(?:offline\.html|scripts\/icon-font-loader\.js|src\/(?:layouts\/|views\/(?!auth\/)|components\/(?!auth\/|common\/(?:CaptchaBox|GlobalLoadingBar)\.vue)|router\/console\.ts|api\/(?:operations|clash|reia)\.ts|stores\/(?:user|clash)\.ts|utils\/(?:clashConnections|downloadSession|reiaSubscriptionSync|useClashStream)\.ts|pwa\/|(?:dashboard|clash-ui)\.css))/
+  const privateSource = /^(?:offline\.html|scripts\/icon-font-loader\.js|src\/(?:layouts\/|views\/(?!auth\/)|components\/(?!auth\/|common\/(?:CaptchaBox|GlobalLoadingBar)\.vue)|router\/console\.ts|api\/(?:operations|clash|reia)\.ts|stores\/(?:user|clash|rateStatus)\.ts|utils\/(?:clashConnections|downloadSession|reiaSubscriptionSync|useClashStream)\.ts|pwa\/|(?:dashboard|clash-ui)\.css))/
 
   return {
     name: 'aether-check-auth-split',

@@ -6,6 +6,7 @@ import { Operation } from '../../api/operations'
 import { useUserStore } from '../../stores/user'
 import XboardNodeCard from '../../components/servers/XboardNodeCard.vue'
 import KomariMonitorCard from '../../components/servers/KomariMonitorCard.vue'
+import RateStatusCard from '../../components/servers/RateStatusCard.vue'
 import '@material/web/textfield/outlined-text-field.js'
 import '@material/web/button/filled-button.js'
 import '@material/web/progress/circular-progress.js'
@@ -65,6 +66,9 @@ const filteredServers = computed(() => {
 
 // 统计指标
 const onlineCount = computed(() => servers.value.filter((s) => s.is_online).length)
+const serverNames = computed(() => new Map<number, string>(
+  servers.value.filter(server => typeof server.name === 'string').map(server => [Number(server.id), server.name]),
+))
 const hasActiveSubscription = computed(() => Boolean(userStore.subscribeInfo?.plan_id))
 
 onMounted(() => {
@@ -91,6 +95,8 @@ onMounted(() => {
 
     <!-- 🌟 模块 1：Komari 探针监控接入模块 (按后台 config 开关与地址自适应渲染) -->
     <KomariMonitorCard />
+
+    <RateStatusCard :server-names="serverNames" />
 
     <!-- 🌟 模块 2：Xboard 节点列表核心区 -->
     <div class="flex flex-col gap-5">

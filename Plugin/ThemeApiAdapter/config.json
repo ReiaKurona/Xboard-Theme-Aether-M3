@@ -1,7 +1,7 @@
 {
     "name": "Theme API Adapter",
     "code": "theme_api_adapter",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "description": "为主题提供加密操作网关和 MessagePack 响应",
     "author": "Reia",
     "require": {
