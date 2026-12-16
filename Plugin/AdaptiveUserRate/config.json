@@ -1,7 +1,7 @@
 {
   "name": "动态用户限速",
   "code": "adaptive_user_rate",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "按伺服器與帳號計算網路突發積分，依持續占用分檔限速並逐檔恢復。",
   "author": "Reia",
   "require": {"xboard": ">=1.0.0"},

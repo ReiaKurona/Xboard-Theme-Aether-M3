@@ -69,13 +69,21 @@ final class SettingsForm extends PluginConfigService
         $targets = UserScope::targets($current);
         $catalog = $this->catalog();
         $labels = array_values(array_intersect_key($catalog, array_fill_keys($targets, true)));
-        $selected = ($current['scope_mode'] ?? 'all') === 'all' ? '全部用戶' : '未選擇任何項目';
-        if ($labels) {
-            $selected = '已選 ' . count($labels) . ' 項 · ' . implode('、', array_slice($labels, 0, 2));
+        $appliesToAll = ($current['scope_mode'] ?? 'all') === 'all';
+        if ($appliesToAll) {
+            $options = [self::option('keep', '套用到全部用戶')];
+        } else {
+            $selected = $targets ? '已選項目不可用' : '已暫停套用';
+            if ($labels) {
+                $selected = '已選 ' . count($labels) . ' 項 · ' . implode('、', array_slice($labels, 0, 2));
+            }
+            $options = [self::option('keep', $selected), self::option('all', '套用到全部用戶')];
         }
-        $options = [self::option('keep', $selected), self::option('all', '套用到全部用戶'), self::option('clear', '清空選擇並暫停套用')];
+        if ($appliesToAll || $targets) {
+            $options[] = self::option('clear', '清空選擇並暫停套用');
+        }
         foreach ($catalog as $value => $label) {
-            $alreadySelected = in_array($value, $targets, true);
+            $alreadySelected = !$appliesToAll && in_array($value, $targets, true);
             $options[] = self::option(($alreadySelected ? 'remove:' : 'add:') . $value, ($alreadySelected ? '移除 ' : '加入 ') . $label);
         }
         $fields['scope_selector']['options'] = $options;
