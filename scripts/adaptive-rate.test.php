@@ -22,7 +22,7 @@ function simulate(RatePolicy $policy, array $state, array $speeds, int $minutes,
     return $state;
 }
 
-$policy = new RatePolicy();
+$policy = new RatePolicy(['sustained_duty_percent' => 80]);
 check(simulate($policy, [], [1 => [40, 40]], 300) === [], 'Four percent in each direction uses no credits');
 $short = simulate($policy, [], [1 => [1000, 900]], 5);
 check($short[1]['tier'] === 0 && $short[1]['points'] > 90, 'Short bursts draw down a small portion of credit');
@@ -61,7 +61,7 @@ check($custom->signature() !== $policy->signature(), 'Changed thresholds invalid
 $legacy = new RatePolicy(['idle_recovery_seconds' => 900]);
 $legacySettings = $legacy->settings();
 unset($legacySettings['recovery_hysteresis_points'], $legacySettings['discount_step_mbps'],
-    $legacySettings['sustainable_percent'], $legacySettings['daily_recharge_points']);
+    $legacySettings['sustainable_percent'], $legacySettings['daily_recharge_points'], $legacySettings['sustained_duty_percent']);
 check($legacy->signature() === hash('sha256', json_encode($legacySettings, JSON_THROW_ON_ERROR)),
     'The default upgrade retains existing policy signatures and credits');
 
@@ -98,5 +98,26 @@ $migration = $policy->mergeLegacyAccounts([1 => ['points' => 12., 'tier' => 0]],
 ]);
 check($migration === [1 => ['points' => -8., 'tier' => 2], 5 => ['points' => 60., 'tier' => 0]],
     'Upgrade migrates the lowest balance for each user and clears old per-server history');
+
+$adaptive = new RatePolicy();
+check($adaptive->signature() === $policy->signature(), 'Changing the rolling duty threshold retains shared credits');
+$load = [1 => [[1000, 0, 1000, 1.]]];
+$usage = [1 => [[20 * 1000 * 125000, 0, 1000, 20]]];
+$withPauses = [];
+for ($cycle = 0; $cycle < 25; $cycle++) {
+    for ($tick = 0; $tick < 6; $tick++) {
+        $withPauses = $adaptive->observe($withPauses, $tick < 3 ? $load : [], 20, [], $tick < 3 ? $usage : []);
+    }
+}
+check($withPauses[1]['tier'] >= 1, 'One minute of full load followed by one minute idle eventually triggers a limit');
+
+$delayedUsage = [1 => [[180 * 1000 * 125000, 0, 1000, 180]]];
+$delayed = $adaptive->observe([], [], 20, [], $delayedUsage);
+$expectedDebit = 180 / 6 * (100 / 600);
+check(abs($delayed[1]['points'] - (100 - $expectedDebit + 100 / 86400 * 20)) < 1e-6,
+    'A delayed three-minute report debits the transferred volume even if the latest speed is idle');
+$recharged = $adaptive->observe($delayed, $load, 20, [], []);
+check($recharged[1]['points'] > $delayed[1]['points'],
+    'An already billed rate observation does not trigger a second debit');
 
 echo "Adaptive network rate policy passed\n";

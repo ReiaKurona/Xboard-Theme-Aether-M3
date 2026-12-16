@@ -6,8 +6,8 @@ namespace Plugin\AdaptiveUserRate\Services;
 
 final class RatePolicy
 {
+    private const BYTES_PER_MEGABIT = 125000;
     private const WINDOW_SECONDS = 600;
-    private const SUSTAINED_SECONDS = 480;
     private const SUSTAINED_MULTIPLIER = 4;
     private const BURST_TIME_FACTOR = 6;
     private const SATURATED = 0.90;
@@ -23,6 +23,7 @@ final class RatePolicy
         'second_limit_percent' => 50,
         'floor_limit_mbps' => 50,
         'idle_recovery_seconds' => 300,
+        'sustained_duty_percent' => 45,
         ...self::ADVANCED_DEFAULTS,
         ...self::NETWORK_DEFAULTS,
     ];
@@ -58,6 +59,9 @@ final class RatePolicy
                 $settings[$key] = self::NETWORK_DEFAULTS[$key];
             }
         }
+        if ($settings['sustained_duty_percent'] < 20 || $settings['sustained_duty_percent'] > 100) {
+            $settings['sustained_duty_percent'] = self::DEFAULTS['sustained_duty_percent'];
+        }
         $this->settings = $settings;
     }
 
@@ -65,6 +69,7 @@ final class RatePolicy
     {
         // Keep credits and caps from v1.3 when the new network settings use defaults.
         $signature = array_diff_assoc($this->settings, self::ADVANCED_DEFAULTS + self::NETWORK_DEFAULTS);
+        unset($signature['sustained_duty_percent']);
         return hash('sha256', json_encode($signature, JSON_THROW_ON_ERROR));
     }
 
@@ -186,19 +191,21 @@ final class RatePolicy
         }
         $users = [];
         foreach (self::mergeTraffic([], $traffic) as $id => [$up, $down]) {
-            $users[$id] = [$up / ($seconds * 125000), $down / ($seconds * 125000)];
+            $users[$id] = [$up / ($seconds * self::BYTES_PER_MEGABIT), $down / ($seconds * self::BYTES_PER_MEGABIT)];
         }
         return $users;
     }
 
-    public function observe(array $tracked, array $users, int $seconds, array $planLimits = []): array
+    public function observe(
+        array $tracked, array $users, int $seconds, array $planLimits = [], ?array $usage = null,
+    ): array
     {
         $max = $this->maxCredit();
         $floor = $this->settings['sustainable_percent'] / 100;
         $recharge = $this->settings['daily_recharge_points'] / 86400 * $seconds;
         $release = $this->thresholds()['release'];
         $next = [];
-        foreach ($tracked + $users as $id => $_) {
+        foreach ($tracked + $users + ($usage ?? []) as $id => $_) {
             $state = $this->account($tracked[$id] ?? null);
             $plan = max(0, (int) ($planLimits[$id] ?? 0));
             $upload = $download = 0.;
@@ -211,15 +218,29 @@ final class RatePolicy
                 $atCap = $atCap || ($state['tier'] > 0 && max($up, $down) >= self::SATURATED * $cap);
             }
             $ratio = min(1., max($upload, $download));
-            if ($state['points'] >= $max && $ratio <= $floor && empty($state['window'])) {
+            $history = $state['window'] ?? [];
+            $billingSeconds = $seconds;
+            if ($usage !== null) {
+                $billUp = $billDown = 0.;
+                foreach ($usage[$id] ?? [] as [$upBytes, $downBytes, $capacity, $duration]) {
+                    $baseline = $plan > 0 ? min($plan, $capacity) : $capacity;
+                    $billUp += $upBytes / ($baseline * self::BYTES_PER_MEGABIT);
+                    $billDown += $downBytes / ($baseline * self::BYTES_PER_MEGABIT);
+                    $billingSeconds = max($billingSeconds, $duration);
+                }
+                $billRatio = min(1., max($billUp, $billDown) / $billingSeconds);
+            } else {
+                $billRatio = $ratio;
+            }
+            if ($state['points'] >= $max && max($ratio, $billRatio) <= $floor && !$history) {
                 continue;
             }
-            $history = $state['window'] ?? [];
-            $continuing = self::sustainedRatio($history);
             $state['window'] = self::appendSample($history, $ratio, $seconds);
-            $spike = max(0., ($ratio - $floor) / (1 - $floor));
-            $sustained = max(0., (min($ratio, $continuing) - $floor) / (1 - $floor));
-            $cost = ($spike + (self::SUSTAINED_MULTIPLIER - 1) * $sustained) * $seconds / self::BURST_TIME_FACTOR;
+            $spike = max(0., ($billRatio - $floor) / (1 - $floor));
+            $sustained = $spike > 0. && $history
+                ? max(0., (min($billRatio, $this->sustainedRatio($history)) - $floor) / (1 - $floor))
+                : 0.;
+            $cost = ($spike + (self::SUSTAINED_MULTIPLIER - 1) * $sustained) * $billingSeconds / self::BURST_TIME_FACTOR;
 
             if (!$atCap) {
                 $state['points'] += $recharge;
@@ -295,10 +316,10 @@ final class RatePolicy
         return $window;
     }
 
-    private static function sustainedRatio(array $window): float
+    private function sustainedRatio(array $window): float
     {
         usort($window, static fn (array $a, array $b): int => $b[0] <=> $a[0]);
-        $remaining = self::SUSTAINED_SECONDS;
+        $remaining = intdiv(self::WINDOW_SECONDS * $this->settings['sustained_duty_percent'], 100);
         foreach ($window as [$ratio, $seconds]) {
             $remaining -= $seconds;
             if ($remaining <= 0) {

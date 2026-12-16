@@ -1,7 +1,7 @@
 {
   "name": "动态用户限速",
   "code": "adaptive_user_rate",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "每個帳號共用一份網路突發積分，各伺服器依帳號檔位限速。",
   "author": "Reia",
   "require": {"xboard": ">=1.0.0"},
@@ -25,6 +25,24 @@
       "label": "個別節點額定速率（選填）",
       "placeholder": "例如 12:180, 13:150",
       "description": "只在某個節點需要特殊速率時填寫。格式為節點 ID:速率（Mbps）。"
+    },
+    "accounting_interval_seconds": {
+      "type": "select",
+      "default": "20",
+      "label": "積分結算週期",
+      "description": "面板彙總節點上報的頻率，預設 20 秒。節點上報週期可在 Xboard 節點設定或 XBNode 的 push_interval 另行設定。",
+      "options": [
+        {"value": "10", "label": "10 秒"},
+        {"value": "20", "label": "20 秒"},
+        {"value": "30", "label": "30 秒"},
+        {"value": "60", "label": "60 秒"}
+      ]
+    },
+    "sustained_duty_percent": {
+      "type": "percentage",
+      "default": 45,
+      "label": "持續占用門檻",
+      "description": "最近 10 分鐘內，達到某一占用強度的累計時間比例（20–100%）。超過可持續比例且達到此門檻的用量加速扣分。"
     },
     "sustainable_percent": {
       "type": "percentage",
