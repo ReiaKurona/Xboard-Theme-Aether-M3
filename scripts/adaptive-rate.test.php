@@ -15,8 +15,9 @@ function check(bool $condition, string $message): void
 
 function simulate(RatePolicy $policy, array $state, array $speeds, int $minutes, array $plans = []): array
 {
+    $samples = array_map(static fn (array $speed): array => [[...$speed, 1000, 1.]], $speeds);
     for ($minute = 0; $minute < $minutes; $minute++) {
-        $state = $policy->observe($state, $speeds, 1000, 60, $plans);
+        $state = $policy->observe($state, $samples, 60, $plans);
     }
     return $state;
 }
@@ -63,5 +64,39 @@ unset($legacySettings['recovery_hysteresis_points'], $legacySettings['discount_s
     $legacySettings['sustainable_percent'], $legacySettings['daily_recharge_points']);
 check($legacy->signature() === hash('sha256', json_encode($legacySettings, JSON_THROW_ON_ERROR)),
     'The default upgrade retains existing policy signatures and credits');
+
+$queued = RatePolicy::mergeTraffic([], [1 => [11250000, 5625000], -2 => [1000, 0]]);
+$batched = RatePolicy::mergeTraffic($queued, [1 => [11250000, 5625000], 2 => [0, 22500000]]);
+check(RatePolicy::sampleRates($batched, 180) == [1 => [1., .5], 2 => [0., 1.]],
+    'Back-to-back batches and a delayed REST report use all valid byte deltas');
+check(RatePolicy::canScoreSample(180, 15), 'A three-minute REST report can still update QoS points');
+check(!RatePolicy::canScoreSample(720, 15), 'A report after a long gap does not count toward sustained use');
+check(RatePolicy::staleSeconds(15) > 300, 'Recent samples stay visible across sparse REST reports');
+
+$splitTraffic = [1 => [[550, 400, 1000, 1.], [450, 300, 1000, 1.]]];
+$split = [];
+for ($minute = 0; $minute < 5; $minute++) {
+    $split = $policy->observe($split, $splitTraffic, 60);
+}
+check(abs($split[1]['points'] - $short[1]['points']) < 1e-6, 'Concurrent servers debit one account balance using combined directional load');
+check($policy->observe([], [2 => [[40, 0, 1000, 1.], [0, 40, 1000, 1.]]], 60) === [],
+    'Traffic in opposite directions is not added together');
+$rotated = $policy->observe($split, [1 => [[250, 0, 250, 1.]]], 60);
+check($rotated[1]['points'] < $split[1]['points'], 'Switching to a server with a different capacity keeps the same balance and history');
+$idleStart = [1 => ['points' => 25., 'tier' => 0]];
+$idleSamples = [1 => [[0, 0, 1000, 1.], [0, 0, 500, 1.]]];
+check($policy->observe($idleStart, $idleSamples, 60) === $policy->observe($idleStart, [], 60),
+    'Multiple idle servers recharge an account only once');
+$held = $policy->observe($lowest, [1 => [[50, 0, 1000, 1.], [0, 0, 500, 1.]]], 60);
+check($held[1]['points'] === -20. && $held[1]['tier'] === 3,
+    'A saturated server pauses shared recovery even when another server is idle');
+check($policy->capsForUsers($first, 1000)[1] !== $policy->capsForUsers($first, 500)[1],
+    'One shared tier produces node-specific bandwidth limits');
+$migration = $policy->mergeLegacyAccounts([1 => ['points' => 12., 'tier' => 0]], [
+    1 => ['points' => -8., 'tier' => 2, 'window' => [[1., 600]]],
+    5 => ['points' => 60., 'tier' => 0],
+]);
+check($migration === [1 => ['points' => -8., 'tier' => 2], 5 => ['points' => 60., 'tier' => 0]],
+    'Upgrade migrates the lowest balance for each user and clears old per-server history');
 
 echo "Adaptive network rate policy passed\n";

@@ -101,7 +101,30 @@ final class RatePolicy
 
     public static function staleSeconds(int $reportInterval): int
     {
-        return max(300, 3 * $reportInterval);
+        return max(self::WINDOW_SECONDS, 3 * $reportInterval);
+    }
+
+    public static function canScoreSample(int $elapsed, int $reportInterval): bool
+    {
+        return $elapsed > 0 && $elapsed <= max(300, 3 * $reportInterval);
+    }
+
+    public static function mergeTraffic(array $previous, array $traffic): array
+    {
+        foreach ($traffic as $id => $sample) {
+            if (!ctype_digit((string) $id) || (int) $id <= 0 || !is_array($sample) ||
+                !isset($sample[0], $sample[1]) || !is_numeric($sample[0]) || !is_numeric($sample[1])) {
+                continue;
+            }
+            $up = (float) $sample[0];
+            $down = (float) $sample[1];
+            if ($up < 0 || $down < 0 || !is_finite($up) || !is_finite($down)) {
+                continue;
+            }
+            [$priorUp, $priorDown] = $previous[$id] ?? [0., 0.];
+            $previous[$id] = [$priorUp + $up, $priorDown + $down];
+        }
+        return $previous;
     }
 
     public function capAt(int $capacity, int $tier): int
@@ -158,23 +181,17 @@ final class RatePolicy
 
     public static function sampleRates(array $traffic, int $seconds): array
     {
+        if ($seconds < 1) {
+            return [];
+        }
         $users = [];
-        foreach ($traffic as $id => $sample) {
-            if (!ctype_digit((string) $id) || (int) $id <= 0 || !is_array($sample) ||
-                !isset($sample[0], $sample[1]) || !is_numeric($sample[0]) || !is_numeric($sample[1])) {
-                continue;
-            }
-            $up = (float) $sample[0];
-            $down = (float) $sample[1];
-            if ($up < 0 || $down < 0 || !is_finite($up) || !is_finite($down)) {
-                continue;
-            }
+        foreach (self::mergeTraffic([], $traffic) as $id => [$up, $down]) {
             $users[$id] = [$up / ($seconds * 125000), $down / ($seconds * 125000)];
         }
         return $users;
     }
 
-    public function observe(array $tracked, array $users, int $capacity, int $seconds, array $planLimits = []): array
+    public function observe(array $tracked, array $users, int $seconds, array $planLimits = []): array
     {
         $max = $this->maxCredit();
         $floor = $this->settings['sustainable_percent'] / 100;
@@ -183,26 +200,27 @@ final class RatePolicy
         $next = [];
         foreach ($tracked + $users as $id => $_) {
             $state = $this->account($tracked[$id] ?? null);
-            [$up, $down] = $users[$id] ?? [0., 0.];
             $plan = max(0, (int) ($planLimits[$id] ?? 0));
-            $baseline = isset($users[$id])
-                ? ($plan > 0 ? min($plan, $capacity) : $capacity)
-                : ($state['baseline'] ?? $capacity);
-            $speed = max($up, $down);
-            $ratio = min(1., $speed / $baseline);
+            $upload = $download = 0.;
+            $atCap = false;
+            foreach ($users[$id] ?? [] as [$up, $down, $capacity, $weight]) {
+                $baseline = $plan > 0 ? min($plan, $capacity) : $capacity;
+                $upload += $up / $baseline * $weight;
+                $download += $down / $baseline * $weight;
+                $cap = min($baseline, $this->capForAccount($capacity, $state));
+                $atCap = $atCap || ($state['tier'] > 0 && max($up, $down) >= self::SATURATED * $cap);
+            }
+            $ratio = min(1., max($upload, $download));
             if ($state['points'] >= $max && $ratio <= $floor && empty($state['window'])) {
                 continue;
             }
-            $history = ($state['baseline'] ?? null) === $baseline ? $state['window'] ?? [] : [];
+            $history = $state['window'] ?? [];
             $continuing = self::sustainedRatio($history);
             $state['window'] = self::appendSample($history, $ratio, $seconds);
-            $state['baseline'] = $baseline;
             $spike = max(0., ($ratio - $floor) / (1 - $floor));
             $sustained = max(0., (min($ratio, $continuing) - $floor) / (1 - $floor));
             $cost = ($spike + (self::SUSTAINED_MULTIPLIER - 1) * $sustained) * $seconds / self::BURST_TIME_FACTOR;
 
-            $cap = min($baseline, $this->capForAccount($capacity, $state));
-            $atCap = $state['tier'] > 0 && $speed >= self::SATURATED * $cap;
             if (!$atCap) {
                 $state['points'] += $recharge;
             }
@@ -218,6 +236,19 @@ final class RatePolicy
             }
         }
         return $next;
+    }
+
+    public function mergeLegacyAccounts(array $accounts, array $legacy): array
+    {
+        foreach ($legacy as $id => $state) {
+            $incoming = $this->account($state);
+            $current = $this->account($accounts[$id] ?? null);
+            if ($incoming['points'] < $current['points'] ||
+                ($incoming['points'] === $current['points'] && $incoming['tier'] > $current['tier'])) {
+                $accounts[$id] = ['points' => $incoming['points'], 'tier' => $incoming['tier']];
+            }
+        }
+        return $accounts;
     }
 
     private function spend(array $state, float $seconds): array

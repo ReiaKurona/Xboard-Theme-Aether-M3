@@ -22,6 +22,7 @@ use Plugin\AdaptiveUserRate\Services\UserScope;
 final class Plugin extends AbstractPlugin
 {
     private const RETENTION_DAYS = 7;
+    private const ACCOUNTS_KEY = 'adaptive-user-rate:v2:accounts';
 
     private int $refreshConfigAt = 0;
 
@@ -30,6 +31,9 @@ final class Plugin extends AbstractPlugin
         $settings = app(PluginConfigService::class);
         if (version_compare($oldVersion, '1.1.0', '>=')) {
             $settings->updateConfig($this->getPluginCode(), []);
+            if (version_compare($oldVersion, '1.5.0', '<')) {
+                $this->migrateAccounts();
+            }
             return;
         }
         $caps = RatePolicy::caps((string) $this->getConfig('node_caps_mbps', '{}'));
@@ -57,7 +61,7 @@ final class Plugin extends AbstractPlugin
                 (string) ($server['type'] ?? ''), (array) ($server['protocol_settings'] ?? []));
             if ($capacity !== null) {
                 try {
-                    $this->record($node, $capacity, $traffic, $this->policy(), $this->scope());
+                    $this->record($node, $traffic);
                 } catch (\Throwable $error) {
                     Log::warning('AdaptiveUserRate skipped a sample', ['node' => $node, 'error' => $error::class]);
                 }
@@ -74,11 +78,9 @@ final class Plugin extends AbstractPlugin
             try {
                 $policy = $this->policy();
                 $scope = $this->scope();
-                $state = Cache::get($this->key((int) $node->id));
-                if (!$this->hasPolicy($state, $capacity, $scope->signature($policy->signature()))) {
-                    return $users;
-                }
-                $limits = $scope->retain($policy->capsForUsers($state['users'], $capacity));
+                $accounts = $this->sharedAccounts($scope->signature($policy->signature()));
+                $limits = $policy->capsForUsers(array_intersect_key($accounts, $users->keyBy('id')->all()), $capacity);
+                $limits = $scope->retain($limits);
                 if (!$limits) {
                     return $users;
                 }
@@ -102,21 +104,19 @@ final class Plugin extends AbstractPlugin
     {
         $schedule->call(function (): void {
             $budget = $this->budget();
-            $caps = [];
-            if ($budget !== null) {
-                foreach (Server::query()->where('enabled', true)->get(['id', 'type', 'enabled', 'protocol_settings']) as $node) {
-                    $caps[(int) $node->id] = $budget->forNode((int) $node->id, true, (string) $node->type,
-                        (array) $node->protocol_settings);
-                }
-            }
+            $caps = $budget === null ? [] : $this->capacities($budget);
             $policy = $this->policy();
             $scope = $this->scope();
+            if ($budget !== null) {
+                $this->updateAccounts($caps, $policy, $scope);
+            }
+            $accounts = $budget === null ? [] : $this->sharedAccounts($scope->signature($policy->signature()));
             $index = 'adaptive-user-rate:v1:tracked-nodes';
             $previous = Cache::get($index, []);
             $tracked = array_keys($caps);
             foreach (array_unique([...$tracked, ...$previous]) as $node) {
                 try {
-                    if ($this->sync((int) $node, $caps[$node] ?? null, $policy, $scope)) {
+                    if ($this->sync((int) $node, $caps[$node] ?? null, $policy, $accounts)) {
                         $tracked[] = $node;
                     }
                 } catch (\Throwable $error) {
@@ -137,6 +137,9 @@ final class Plugin extends AbstractPlugin
             return [];
         }
         $signature = $scope->signature($policy->signature());
+        $account = $policy->account($this->sharedAccounts($signature)[$user->id] ?? null);
+        $now = time();
+        $rateTtl = RatePolicy::staleSeconds($this->interval());
         $result = [];
         foreach (ServerService::getAvailableServers($user) as $server) {
             $node = (int) $server['id'];
@@ -146,11 +149,9 @@ final class Plugin extends AbstractPlugin
                 continue;
             }
             $raw = Cache::get($this->key($node));
-            $state = $this->hasPolicy($raw, $capacity, $signature) ? $raw : null;
-            $account = $policy->account($state['users'][$user->id] ?? null);
-            $age = $state === null ? null : time() - $state['at'];
-            $rate = $age !== null && $age >= 0 && $age < RatePolicy::staleSeconds($this->interval())
-                ? ($state['rates'][$user->id] ?? null) : null;
+            $sampledAt = $raw['rate_at'][$user->id] ?? $raw['at'] ?? 0;
+            $age = $now - $sampledAt;
+            $rate = $age >= 0 && $age < $rateTtl ? ($raw['rates'][$user->id] ?? null) : null;
             $plan = (int) $user->speed_limit;
             $limited = $policy->capForAccount($capacity, $account);
             $result[] = [
@@ -167,7 +168,7 @@ final class Plugin extends AbstractPlugin
                 'dynamic_limit_mbps' => $account['tier'] > 0 ? $limited : null,
                 'discount_percent' => $account['tier'] > 0 ? round(100 * (1 - $limited / $capacity), 2) : 0,
                 'policy_limits_mbps' => array_map(fn (int $tier) => $policy->capAt($capacity, $tier), [1, 2, 3]),
-                'sampled_at' => $rate === null ? null : $state['at'],
+                'sampled_at' => $rate === null ? null : $sampledAt,
             ];
         }
         return $result;
@@ -217,72 +218,159 @@ final class Plugin extends AbstractPlugin
         return max(5, min(300, (int) admin_setting('server_push_interval', 60)));
     }
 
-    private function hasPolicy(?array $state, int $capacity, string $signature): bool
+    private function capacities(NodeBudget $budget): array
     {
-        return $state !== null && $state['capacity'] === $capacity && ($state['policy'] ?? '') === $signature;
+        $caps = [];
+        foreach (Server::query()->where('enabled', true)->get(['id', 'type', 'protocol_settings']) as $node) {
+            $caps[(int) $node->id] = $budget->forNode((int) $node->id, true, (string) $node->type,
+                (array) $node->protocol_settings);
+        }
+        return $caps;
     }
 
-    private function record(int $node, int $capacity, array $traffic, RatePolicy $policy, UserScope $scope): void
+    private function sharedAccounts(string $signature): array
     {
-        $key = $this->key($node);
-        Cache::lock($key . ':lock', 10)->get(function () use ($key, $capacity, $traffic, $policy, $scope): void {
-            $now = time();
-            $state = Cache::get($key) ?? ['at' => 0, 'capacity' => $capacity, 'users' => [], 'published' => [], 'synced' => 0];
-            $seconds = $now - $state['at'];
-            $interval = $this->interval();
-            $signature = $scope->signature($policy->signature());
-            if ($state['at'] && $seconds >= 0 && $seconds < max(3, intdiv($interval, 3))) {
+        $state = Cache::get(self::ACCOUNTS_KEY);
+        if ($state === null) {
+            $this->migrateAccounts();
+            $state = Cache::get(self::ACCOUNTS_KEY);
+        }
+        return ($state['policy'] ?? null) === $signature ? $state['users'] : [];
+    }
+
+    private function migrateAccounts(): void
+    {
+        if (Cache::has(self::ACCOUNTS_KEY)) {
+            return;
+        }
+        $policy = $this->policy();
+        $scope = $this->scope();
+        $signature = $scope->signature($policy->signature());
+        $caps = $this->capacities(new NodeBudget($this->getConfig()));
+        Cache::lock(self::ACCOUNTS_KEY . ':lock', 50)->block(5, function () use ($caps, $policy, $scope, $signature): void {
+            if (Cache::has(self::ACCOUNTS_KEY)) {
                 return;
             }
-            $state['rates'] = [];
-            if (!$this->hasPolicy($state, $capacity, $signature) || !$state['at']) {
-                $state['users'] = [];
-            } elseif ($seconds > 0 && $seconds <= 2 * $interval) {
-                $state['rates'] = RatePolicy::sampleRates($traffic, $seconds);
-                $planLimits = $state['rates'] ? User::query()
-                    ->whereIntegerInRaw('id', array_keys($state['rates']))
-                    ->where('speed_limit', '>', 0)
-                    ->pluck('speed_limit', 'id')->all() : [];
-                $state['users'] = $scope->retain($policy->observe($state['users'], $state['rates'], $capacity, $seconds, $planLimits));
-            } else {
-                foreach ($state['users'] as &$account) {
+            $accounts = [];
+            $snapshots = $caps ? Cache::many(array_map($this->key(...), array_keys($caps))) : [];
+            foreach ($caps as $node => $capacity) {
+                $legacy = $snapshots[$this->key($node)] ?? null;
+                if (($legacy['policy'] ?? null) === $signature && ($legacy['capacity'] ?? null) === $capacity) {
+                    $accounts = $policy->mergeLegacyAccounts($accounts, $legacy['users'] ?? []);
+                }
+            }
+            Cache::put(self::ACCOUNTS_KEY, [
+                'policy' => $signature,
+                'users' => $scope->retain($accounts),
+                'at' => time(),
+            ], now()->addDays(self::RETENTION_DAYS));
+        });
+    }
+
+    private function updateAccounts(array $caps, RatePolicy $policy, UserScope $scope): void
+    {
+        $this->migrateAccounts();
+        Cache::lock(self::ACCOUNTS_KEY . ':lock', 50)->get(function () use ($caps, $policy, $scope): void {
+            $now = time();
+            $signature = $scope->signature($policy->signature());
+            $state = Cache::get(self::ACCOUNTS_KEY, []);
+            $accounts = ($state['policy'] ?? null) === $signature ? $state['users'] : [];
+            $elapsed = $now - ($state['at'] ?? $now - 60);
+            if ($elapsed < 30) {
+                return;
+            }
+            $seconds = min(120, $elapsed);
+            if ($elapsed > 120) {
+                foreach ($accounts as &$account) {
                     unset($account['window']);
                 }
                 unset($account);
             }
+            $samples = [];
+            $snapshots = $caps ? Cache::many(array_map($this->key(...), array_keys($caps))) : [];
+            foreach ($caps as $node => $capacity) {
+                $snapshot = $snapshots[$this->key($node)] ?? [];
+                foreach ($snapshot['meter_until'] ?? [] as $id => $until) {
+                    $at = $snapshot['rate_at'][$id] ?? 0;
+                    // Use only the part of the estimated sample that overlaps this tick.
+                    $from = $at - ($until - $at);
+                    $weight = max(0, min($now, $until) - max($now - $seconds, $from)) / $seconds;
+                    if ($at > 0 && $weight > 0 && isset($snapshot['rates'][$id])) {
+                        [$up, $down] = $snapshot['rates'][$id];
+                        $samples[$id][] = [$up, $down, $capacity, $weight];
+                    }
+                }
+            }
+            $samples = $scope->retain($samples);
+            $accounts = $scope->retain($accounts);
+            $planLimits = $samples ? User::query()->whereIntegerInRaw('id', array_keys($samples))
+                ->where('speed_limit', '>', 0)->pluck('speed_limit', 'id')->all() : [];
+            Cache::put(self::ACCOUNTS_KEY, [
+                'policy' => $signature,
+                'users' => $policy->observe($accounts, $samples, $seconds, $planLimits),
+                'at' => $now,
+            ], now()->addDays(self::RETENTION_DAYS));
+        });
+    }
+
+    private function record(int $node, array $traffic): void
+    {
+        $key = $this->key($node);
+        Cache::lock($key . ':lock', 10)->get(function () use ($key, $traffic): void {
+            $now = time();
+            $state = Cache::get($key) ?? ['at' => 0, 'published' => [], 'synced' => 0];
+            $seconds = $state['at'] ? $now - $state['at'] : 0;
+            $interval = $this->interval();
+            $traffic = RatePolicy::mergeTraffic($seconds >= 0 ? ($state['pending_traffic'] ?? []) : [], $traffic);
+            if ($state['at'] && $seconds >= 0 && $seconds < max(2, min(5, intdiv($interval, 3)))) {
+                $state['pending_traffic'] = $traffic;
+                Cache::put($key, $state, now()->addDays(self::RETENTION_DAYS));
+                return;
+            }
+            unset($state['pending_traffic']);
+            if (isset($state['users']) && Cache::has(self::ACCOUNTS_KEY)) {
+                unset($state['users'], $state['policy'], $state['capacity']);
+            }
+            $rates = RatePolicy::sampleRates($traffic, $seconds > 0 ? $seconds : $interval);
+            $rateTtl = RatePolicy::staleSeconds($interval);
+            $rateAt = $state['rate_at'] ?? array_fill_keys(array_keys($state['rates'] ?? []), $state['at']);
+            $recent = array_filter($rateAt, fn (int $at) => $now >= $at && $now - $at < $rateTtl);
+            $olderMeter = array_diff_key(array_intersect_key($state['meter_until'] ?? [], $recent), $rates);
+            $latestMeter = RatePolicy::canScoreSample($seconds, $interval)
+                ? array_fill_keys(array_keys($rates), $now + max(60, $seconds)) : [];
+            $state['meter_until'] = $latestMeter + $olderMeter;
+            $state['rates'] = $rates + array_intersect_key($state['rates'] ?? [], $recent);
+            $state['rate_at'] = array_fill_keys(array_keys($rates), $now) + $recent;
             $state['at'] = $now;
-            $state['capacity'] = $capacity;
-            $state['policy'] = $signature;
             Cache::put($key, $state, now()->addDays(self::RETENTION_DAYS));
         });
     }
 
-    private function sync(int $node, ?int $capacity, RatePolicy $policy, UserScope $scope): bool
+    private function sync(int $node, ?int $capacity, RatePolicy $policy, array $accounts): bool
     {
         $key = $this->key($node);
-        $result = Cache::lock($key . ':lock', 20)->get(function () use ($key, $node, $capacity, $policy, $scope): ?bool {
-            $state = Cache::get($key);
-            if (!$state) {
-                return null;
-            }
+        $result = Cache::lock($key . ':lock', 20)->get(function () use ($key, $node, $capacity, $policy, $accounts): ?bool {
+            $state = Cache::get($key) ?? ['at' => 0, 'published' => [], 'synced' => 0];
             $now = time();
-            if ($capacity === null || !$this->hasPolicy($state, $capacity, $scope->signature($policy->signature()))) {
-                $state['users'] = [];
-            }
-            $active = $capacity === null ? [] : $scope->retain($policy->capsForUsers($state['users'], $capacity));
+            $limits = $capacity === null ? [] : $policy->capsForUsers($accounts, $capacity);
             $published = $state['published'];
-            $retryRestored = !$active && $now < ($state['restore_until'] ?? 0);
-            if (!NodeSyncService::isNodeOnline($node) || ($active === $published &&
-                (!$active || $now - $state['synced'] < 300) && !$retryRestored)) {
-                return $published || $retryRestored ? true : null;
+            $restorePending = $now < ($state['restore_until'] ?? 0);
+            if ((!$limits && !$published && !$restorePending) || !NodeSyncService::isNodeOnline($node)) {
+                return $published || $restorePending ? true : null;
             }
             $server = Server::find($node);
             if (!$server) {
                 return null;
             }
+            $users = ServerService::getAvailableUsers($server);
+            $active = array_intersect_key($limits, $users->keyBy('id')->all());
+            $retryRestored = !$active && $restorePending;
+            if ($active === $published && (!$active || $now - $state['synced'] < 300) && !$retryRestored) {
+                return $published ? true : null;
+            }
             // Use the normal full-user sync for this node so the backend applies
             // changed limits to already connected accounts using its usual diff.
-            NodeSyncService::push($node, 'sync.users', ['users' => ServerService::getAvailableUsers($server)->toArray()]);
+            NodeSyncService::push($node, 'sync.users', ['users' => $users->toArray()]);
             $state['published'] = $active;
             $state['synced'] = $now;
             if (!$active && $published) {

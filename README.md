@@ -8,7 +8,7 @@
 
 1.9.0 配合 Theme API Adapter 1.2.0 优先使用 `/-/channel`。旧插件仍可用原入口完成公钥握手。已经提交的操作不会切换入口重发。登录后可在 [本机客户端](docs/reia-integration.md) 中管理线路、安装配置或查看实时状态。
 
-1.11.0 在「我的套餐」展示网络突发积分和限速摘要，也可在「服务器状态」逐台查询。此功能需要 Theme API Adapter 1.3.0 和 AdaptiveUserRate 1.4.0。
+1.11.1 在「我的套餐」显示网络突发积分，也可在「服务器状态」逐台查询。升级到 AdaptiveUserRate 1.5.0 后，每个账号在所有服务器共用同一个积分余额。主题查询需要 Theme API Adapter 1.3.0。
 
 > 基于 **Google Material Design 3** 设计语言打造的次世代网络管理面板开源主题。
 > 搭载全新 **MessagePack** 二进制化json传输加速引擎，并内嵌 E2EE 零知识资源管理中心接口与 Komari 探针无特权安全遥测系统。
@@ -153,6 +153,8 @@
 网关仅分发主题需要的操作。Xboard 原有公开接口的访问规则由服务器配置管理。下载中心、Komari 和音乐服务使用各自的公开地址。
 
 需要显示限速与积分时，在同一面板上传并启用 `AdaptiveUserRate.zip`。查询沿用 AdaptiveUserRate 对当前账号的鉴权和频率限制，数据随服务器正常上报周期更新。[AdaptiveUserRate 配置说明](Plugin/AdaptiveUserRate/README.md)
+
+节点持续使用 REST 或日志出现 `malformed ws or wss URL` 时，可按 [WebSocket 连接排查](Plugin/AdaptiveUserRate/README.md#websocket-连接排查) 核对面板下发的地址和节点日志。
 
 ### 第二步：安装前端主题 `MD3-Theme`
 

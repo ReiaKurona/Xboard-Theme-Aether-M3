@@ -49,6 +49,9 @@ export const useRateStatusStore = defineStore('rate-status', () => {
   const representative = computed(() => rows.value.reduce<RateStatus | undefined>((chosen, row) =>
     !chosen || row.tier > chosen.tier || (row.tier === chosen.tier && row.credit < chosen.credit)
       ? row : chosen, undefined))
+  const lowestCredit = computed(() => rows.value.reduce<RateStatus | undefined>((chosen, row) =>
+    !chosen || row.credit < chosen.credit || (row.credit === chosen.credit && row.tier > chosen.tier)
+      ? row : chosen, undefined))
 
   function reset() {
     account = null
@@ -89,5 +92,5 @@ export const useRateStatusStore = defineStore('rate-status', () => {
     return request
   }
 
-  return { rows, representative, loading, status, refresh, reset }
+  return { rows, representative, lowestCredit, loading, status, refresh, reset }
 })

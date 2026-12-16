@@ -88,20 +88,20 @@ onMounted(() => rateStore.refresh())
         </div>
 
         <RouterLink
-          v-if="rateStore.representative"
+          v-if="rateStore.lowestCredit"
           :to="{ name: 'Servers' }"
           class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-[18px] bg-[var(--md-sys-color-surface-container-high)] px-3.5 py-2.5 text-xs sm:text-sm"
         >
           <span class="flex items-center gap-1.5 font-semibold">
             <span class="material-symbols-outlined text-base text-[var(--md-sys-color-primary)]" aria-hidden="true">speed</span>
-            网络突发积分 {{ formatRateNumber(rateStore.representative.credit) }} / {{ rateStore.representative.credit_max }}
+            网络突发积分 {{ formatRateNumber(rateStore.lowestCredit.credit) }} / {{ rateStore.lowestCredit.credit_max }}
           </span>
           <span class="flex items-center gap-1.5 font-medium text-[var(--md-sys-color-on-surface-variant)]">
-            <template v-if="rateStore.representative.tier">
-              第 {{ rateStore.representative.tier }} 档 · {{ formatRate(rateStore.representative.limit_mbps) }}
+            <template v-if="rateStore.lowestCredit.tier">
+              第 {{ rateStore.lowestCredit.tier }} 档 · {{ formatRate(rateStore.lowestCredit.limit_mbps) }}
             </template>
-            <template v-else-if="rateStore.representative.limit_mbps !== null">
-              套餐限速 {{ formatRate(rateStore.representative.limit_mbps) }}
+            <template v-else-if="rateStore.lowestCredit.limit_mbps !== null">
+              套餐限速 {{ formatRate(rateStore.lowestCredit.limit_mbps) }}
             </template>
             <template v-else>未触发限速</template>
             <span class="material-symbols-outlined text-base" aria-hidden="true">chevron_right</span>

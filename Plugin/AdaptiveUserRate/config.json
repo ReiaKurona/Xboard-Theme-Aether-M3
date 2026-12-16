@@ -1,8 +1,8 @@
 {
   "name": "动态用户限速",
   "code": "adaptive_user_rate",
-  "version": "1.4.1",
-  "description": "按伺服器與帳號計算網路突發積分，依持續占用分檔限速並逐檔恢復。",
+  "version": "1.5.0",
+  "description": "每個帳號共用一份網路突發積分，各伺服器依帳號檔位限速。",
   "author": "Reia",
   "require": {"xboard": ">=1.0.0"},
   "config": {
@@ -30,13 +30,13 @@
       "type": "percentage",
       "default": 4,
       "label": "可持續使用比例",
-      "description": "低於或等於此比例時不扣積分（1–50%）。基準為套餐限速與伺服器額定值中較低者，沒有套餐限速時使用伺服器額定值。"
+      "description": "合計占用低於或等於此比例時不扣積分（1–50%）。各伺服器以套餐限速與伺服器額定值中較低者為基準，換算後按方向相加。"
     },
     "daily_recharge_points": {
       "type": "number",
       "default": 100,
       "label": "每日回充速率（積分）",
-      "description": "按上報時間等比例回充（1–1000）。限速期間持續用到當前生效上限的 90% 時暫停回充。"
+      "description": "每個帳號按實際時間回充一次（1–1000）。限速期間，任一伺服器的取樣速率達到當前生效上限的 90% 時暫停回充。"
     },
     "first_after_seconds": {"type":"number","default":600,"label":"第一檔生效（等效滿載秒數）","description":"短時滿速每秒計 1/6 秒，持續滿速每秒計 4/6 秒。"},
     "first_limit_percent": {"type":"percentage","default":80,"label":"第一檔限速（佔節點額定速率）"},
